@@ -46,7 +46,7 @@ object PitchDetector {
 
     /** Formats a frequency as a note name, octave, frequency, and cent deviation. */
     fun describe(frequency: Double): String {
-        if (frequency <= 0) return "Kein Ton erkannt"
+        if (frequency <= 0) return "No note detected"
         val midi = (69 + 12 * ln(frequency / 440.0) / ln(2.0)).roundToInt()
         val reference = 440.0 * Math.pow(2.0, (midi - 69) / 12.0)
         val cents = (1200 * ln(frequency / reference) / ln(2.0)).roundToInt()

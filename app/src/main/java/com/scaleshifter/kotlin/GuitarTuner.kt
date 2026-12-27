@@ -25,16 +25,16 @@ class GuitarTuner(private val onResult: (String) -> Unit) {
             try {
                 val rate = 44100
                 val minBytes = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-                require(minBytes > 0) { "Audioaufnahme nicht verfügbar" }
+                require(minBytes > 0) { "Audio recording unavailable" }
                 recorder = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBytes, 8192))
-                check(recorder.state == AudioRecord.STATE_INITIALIZED) { "Audioaufnahme nicht verfügbar" }
+                check(recorder.state == AudioRecord.STATE_INITIALIZED) { "Audio recording unavailable" }
                 recorder.startRecording()
                 val samples = ShortArray(4096)
                 while (running.get()) {
                     var count = 0
                     while (running.get() && count < samples.size) {
                         val read = recorder.read(samples, count, samples.size - count)
-                        if (read <= 0) error("Audioaufnahme unterbrochen ($read)")
+                        if (read <= 0) error("Audio recording interrupted ($read)")
                         count += read
                     }
                     if (running.get()) {
@@ -43,7 +43,7 @@ class GuitarTuner(private val onResult: (String) -> Unit) {
                     }
                 }
             } catch (e: Exception) {
-                if (running.get()) handler.post { if (session === running) onResult(e.message ?: "Audiofehler") }
+                if (running.get()) handler.post { if (session === running) onResult(e.message ?: "Audio error") }
             } finally {
                 try { recorder?.stop() } catch (_: IllegalStateException) { }
                 recorder?.release()
