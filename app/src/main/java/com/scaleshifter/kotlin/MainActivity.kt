@@ -24,6 +24,7 @@ import android.widget.TextView
 import android.widget.Toast
 import kotlin.math.min
 
+/** Hosts the fretboard interface and coordinates catalog, playback, tuner, and settings actions. */
 class MainActivity : Activity() {
     private lateinit var catalog: Catalog
     private lateinit var board: FretBoard
@@ -46,6 +47,7 @@ class MainActivity : Activity() {
     private val mint = Color.rgb(128, 213, 193)
     private val coral = Color.rgb(255, 177, 130)
 
+    /** Initializes app state from preferences and catalogs, then renders the interface. */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         catalog = Catalog(this)
@@ -68,20 +70,25 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Persists the current board and display settings to shared preferences. */
     private fun save() {
         prefs.edit().putLong("tuning", board.tuning.id).putString("notes", board.tuning.notes.joinToString(",") { it.name })
             .putInt("scale", board.scale.id).putString("key", board.root.name).putInt("capo", board.capo)
             .putString("display", displayMode).putString("notation", notation).putBoolean("left", leftHanded).apply()
     }
 
+    /** Creates a horizontal, vertically centered layout row. */
     private fun row() = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+    /** Creates a centered label using the app's primary text color. */
     private fun label(text: String, size: Float = 14f) = TextView(this).apply {
         this.text = text; textSize = size; gravity = Gravity.CENTER; setTextColor(textPrimary)
     }
+    /** Creates a rounded drawable with an optional one-pixel stroke. */
     private fun shape(color: Int, radius: Int, stroke: Int? = null) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat()
         if (stroke != null) setStroke(dp(1), stroke)
     }
+    /** Creates a styled text button that invokes [action] when tapped. */
     private fun button(text: String, emphasized: Boolean = false, action: () -> Unit) = Button(this).apply {
         this.text = text; isAllCaps = false; textSize = 14f; isSingleLine = true
         typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -92,6 +99,7 @@ class MainActivity : Activity() {
             shape(if (emphasized) mint else raised, 25, if (emphasized) null else border), null)
         setOnClickListener { action() }
     }
+    /** Creates an accessible icon button, optionally displaying [sign] beside the icon. */
     private fun iconButton(icon: Int, description: String, sign: String? = null, emphasized: Boolean = false, action: () -> Unit) = row().apply {
         gravity = Gravity.CENTER
         val color = if (emphasized) canvas else textPrimary
@@ -101,6 +109,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = description
         isFocusable = true
         accessibilityDelegate = object : View.AccessibilityDelegate() {
+            /** Exposes this custom view as a button to accessibility services. */
             override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
                 super.onInitializeAccessibilityNodeInfo(host, info)
                 info.className = Button::class.java.name
@@ -117,15 +126,18 @@ class MainActivity : Activity() {
             fitTextToHeight(this)
         }, LinearLayout.LayoutParams(dp(16), -1))
     }
+    /** Adds a toolbar [view] with consistent sizing and spacing. */
     private fun addAction(container: LinearLayout, view: View) {
         if (view is TextView) fitTextToHeight(view)
         container.addView(view, LinearLayout.LayoutParams(if (view is TextView) -2 else dp(48), -1).apply { marginEnd = dp(8) })
     }
+    /** Wraps [content] in a horizontal scroll container. */
     private fun scroller(content: View) = HorizontalScrollView(this).apply {
         isHorizontalScrollBarEnabled = true
         isScrollbarFadingEnabled = false
         addView(content, FrameLayout.LayoutParams(-2, -1))
     }
+    /** Limits a text view's size when its measured height changes. */
     private fun fitTextToHeight(view: TextView) {
         val originalSize = view.textSize
         view.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
@@ -135,12 +147,15 @@ class MainActivity : Activity() {
             }
         }
     }
+    /** Saves state and rebuilds the interface to reflect the current settings. */
     private fun refresh() { save(); render() }
 
+    /** Rebuilds the toolbar and fretboard from the current board and display configuration. */
     private fun render() {
         var controlsScroll: View? = null
         val savedToolbarScrollX = toolbarScrollX
         rootView = object : LinearLayout(this) {
+            /** Constrains toolbar height to the available screen space. */
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
                     val available = (MeasureSpec.getSize(heightMeasureSpec) - paddingTop - paddingBottom).coerceAtLeast(0)
@@ -191,6 +206,7 @@ class MainActivity : Activity() {
         rootView.addView(controlsScroll, LinearLayout.LayoutParams(-1, dp(48)))
 
         val boardRows = object : LinearLayout(this) {
+            /** Adjusts board padding according to the measured available height. */
             override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
                 if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
                     val height = MeasureSpec.getSize(heightMeasureSpec)
@@ -276,16 +292,19 @@ class MainActivity : Activity() {
         setContentView(rootView)
     }
 
+    /** Shows a dialog for selecting the root note. */
     private fun chooseKey() {
         val notes = Note.entries
         AlertDialog.Builder(this).setTitle("Tonart").setItems(notes.map { it.display(notation == "FLAT") }.toTypedArray()) { _, index -> board.root = notes[index]; refresh() }.setNegativeButton("Abbrechen", null).show()
     }
 
+    /** Shows a dialog for selecting a scale from the catalog. */
     private fun chooseScale() {
         val scales = catalog.scales()
         AlertDialog.Builder(this).setTitle("Skala").setItems(scales.map { it.name }.toTypedArray()) { _, index -> board.scale = scales[index]; refresh() }.setNegativeButton("Abbrechen", null).show()
     }
 
+    /** Shows the available tunings and offers an action to delete a custom tuning. */
     private fun chooseTuning() {
         val tunings = catalog.tunings()
         AlertDialog.Builder(this).setTitle("Stimmung auswählen")
@@ -293,6 +312,7 @@ class MainActivity : Activity() {
             .setNeutralButton("Löschen") { _, _ -> deleteTuning() }.setNegativeButton("Abbrechen", null).show()
     }
 
+    /** Prompts for a description and saves the current tuning as a custom entry. */
     private fun saveTuning() {
         val input = EditText(this).apply { hint = "Beschreibung"; setSingleLine() }
         AlertDialog.Builder(this).setTitle("Stimmung speichern").setView(input).setPositiveButton("Speichern") { _, _ ->
@@ -303,6 +323,7 @@ class MainActivity : Activity() {
         }.setNegativeButton("Abbrechen", null).show()
     }
 
+    /** Lets the user choose and confirm deletion of an unlocked tuning. */
     private fun deleteTuning() {
         val tunings = catalog.tunings().filterNot { it.locked }
         if (tunings.isEmpty()) { Toast.makeText(this, "Keine löschbaren Stimmungen", Toast.LENGTH_SHORT).show(); return }
@@ -316,6 +337,7 @@ class MainActivity : Activity() {
         }.setNegativeButton("Abbrechen", null).show()
     }
 
+    /** Displays the current display, notation, and handedness settings. */
     private fun settings() {
         val items = arrayOf("Notenanzeige: ${settingLabel(displayMode)}", "Schreibweise: ${settingLabel(notation)}", "Linkshändig: ${if (leftHanded) "Ja" else "Nein"}")
         AlertDialog.Builder(this).setTitle("Einstellungen").setItems(items) { _, index ->
@@ -327,6 +349,7 @@ class MainActivity : Activity() {
         }.setNegativeButton("Schließen", null).show()
     }
 
+    /** Converts an internal setting value into its user-facing label. */
     private fun settingLabel(value: String) = when (value) {
         "ALL" -> "Alle Noten"
         "SCALE" -> "Skalennoten"
@@ -337,10 +360,12 @@ class MainActivity : Activity() {
         else -> value
     }
 
+    /** Displays labeled [choices] and passes the selected value to [select]. */
     private fun chooseSetting(title: String, choices: Array<String>, select: (String) -> Unit) {
         AlertDialog.Builder(this).setTitle(title).setItems(choices.map { settingLabel(it) }.toTypedArray()) { _, index -> select(choices[index]); refresh() }.setNegativeButton("Abbrechen", null).show()
     }
 
+    /** Requests microphone permission if needed, then opens and starts the tuner. */
     private fun openTuner() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 100)
@@ -352,6 +377,7 @@ class MainActivity : Activity() {
             .setOnDismissListener { tuner?.stop(); tuner = null; tunerDialog = null }.show()
     }
 
+    /** Handles the microphone permission result and resumes tuner startup if granted. */
     @Deprecated("Deprecated in Android")
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -361,6 +387,7 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Stops tuner and note playback when the activity is no longer in the foreground. */
     override fun onPause() {
         tunerDialog?.dismiss()
         tuner?.stop(); tuner = null

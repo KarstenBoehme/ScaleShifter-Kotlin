@@ -13,10 +13,12 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
+/** Plays individual note assets and schedules sequential playback for a fretboard strum. */
 class NotePlayer(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private val players = mutableSetOf<MediaPlayer>()
 
+    /** Plays the MIDI asset corresponding to [position], releasing the player when playback ends. */
     fun play(position: Position) {
         val player = MediaPlayer()
         try {
@@ -33,25 +35,29 @@ class NotePlayer(private val context: Context) {
         }
     }
 
+    /** Cancels any pending strum and plays the board's strings in sequence. */
     fun strum(board: FretBoard) {
         handler.removeCallbacksAndMessages(null)
         val notes = GuitarString.entries.reversed().map { board.position(it, board.capo) }
         notes.forEachIndexed { index, note -> handler.postDelayed({ play(note) }, index * 300L) }
     }
 
+    /** Removes [player] from the active set and releases its resources. */
     private fun release(player: MediaPlayer) {
         players.remove(player)
         player.release()
     }
 
+    /** Cancels scheduled notes and releases every active player. */
     fun stop() {
         handler.removeCallbacksAndMessages(null)
         players.toList().forEach(::release)
     }
 }
 
-/** Difference-function pitch detection; returns zero for silence or unpitched input. */
+/** Estimates pitch from PCM samples using a difference function. */
 object PitchDetector {
+    /** Returns the estimated frequency in hertz, or zero for silence or unpitched input. */
     fun frequency(samples: ShortArray, sampleRate: Int): Double {
         if (samples.isEmpty()) return 0.0
         val rms = sqrt(samples.sumOf { it.toDouble() * it } / samples.size)
@@ -89,6 +95,7 @@ object PitchDetector {
         return 0.0
     }
 
+    /** Formats a frequency as a note name, octave, frequency, and cent deviation. */
     fun describe(frequency: Double): String {
         if (frequency <= 0) return "Kein Ton erkannt"
         val midi = (69 + 12 * ln(frequency / 440.0) / ln(2.0)).roundToInt()
@@ -98,11 +105,13 @@ object PitchDetector {
     }
 }
 
+/** Captures microphone audio on a worker thread and reports detected pitches through [onResult]. */
 class GuitarTuner(private val onResult: (String) -> Unit) {
     private var session: AtomicBoolean? = null
     private var thread: Thread? = null
     private val handler = Handler(Looper.getMainLooper())
 
+    /** Starts audio capture unless a tuner session is already running. */
     @SuppressLint("MissingPermission")
     fun start() {
         if (session?.get() == true || thread?.isAlive == true) return
@@ -140,6 +149,7 @@ class GuitarTuner(private val onResult: (String) -> Unit) {
         }.also { it.start() }
     }
 
+    /** Stops audio capture, waits briefly for the worker, and removes pending callbacks. */
     fun stop() {
         session?.set(false)
         thread?.join(500)

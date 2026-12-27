@@ -5,15 +5,18 @@ import org.junit.Test
 import kotlin.math.PI
 import kotlin.math.sin
 
+/** Unit tests for scale membership, fretboard calculations, tuning, and pitch detection. */
 class MusicTest {
     private val standard = Tuning(1, "Standard", listOf(Note.E, Note.B, Note.G, Note.D, Note.A, Note.E), true)
     private val major = Scale(6, "Major Pentatonic", "22323")
 
+    /** Confirms that scale construction wraps correctly across the chromatic octave boundary. */
     @Test fun scaleNotesWrapAroundTheOctave() {
         assertEquals(setOf(Note.C, Note.D, Note.E, Note.G, Note.A), major.notes(Note.C))
         assertEquals(setOf(Note.B, Note.CSHARP, Note.DSHARP, Note.FSHARP, Note.GSHARP), major.notes(Note.B))
     }
 
+    /** Checks note names, octaves, root identification, and intervals in standard tuning. */
     @Test fun standardFretsHaveCorrectNotesAndOctaves() {
         val board = FretBoard(standard, major, Note.C)
         assertEquals(Note.E, board.position(GuitarString.LOW_E, 0).note)
@@ -25,6 +28,7 @@ class MusicTest {
         assertEquals(3, board.position(GuitarString.LOW_E, 12).octave)
     }
 
+    /** Verifies fretboard offsets and octave calculations after tuning changes. */
     @Test fun tuningRespectsOriginalOffsetRange() {
         val board = FretBoard(standard, major, Note.C)
         board.tune(GuitarString.LOW_E, -2)
@@ -36,6 +40,7 @@ class MusicTest {
         assertEquals(1, board.position(GuitarString.LOW_E, 0).octave)
     }
 
+    /** Checks pitch estimates for synthetic tones and confirms silence is not detected as a note. */
     @Test fun pitchDetectionFindsSyntheticGuitarNoteAndSilence() {
         val rate = 44100
         listOf(41.2, 82.4, 110.0, 440.0, 1300.0).forEach { expected ->
