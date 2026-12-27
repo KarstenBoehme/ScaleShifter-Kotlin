@@ -82,13 +82,18 @@ private sealed interface Dialog {
     data object Tuning : Dialog
     data object SaveTuning : Dialog
     data object DeleteTuning : Dialog
-    data class ConfirmDelete(val tuning: com.scaleshifter.kotlin.Tuning) : Dialog
+    data class ConfirmDelete(
+        val tuning: com.scaleshifter.kotlin.Tuning
+    ) : Dialog
     data object Settings : Dialog
     data class Choice(val setting: Int) : Dialog
     data object Tuner : Dialog
 }
 
-/** Hosts the fretboard interface and coordinates catalog, playback, tuner, and settings actions. */
+/**
+ * Hosts the fretboard interface and coordinates catalog, playback, tuner,
+ * and settings actions.
+ */
 class MainActivity : ComponentActivity() {
     private lateinit var catalog: Catalog
     private lateinit var board: FretBoard
@@ -99,26 +104,56 @@ class MainActivity : ComponentActivity() {
     private var loadError: String? = null
     private var version by mutableIntStateOf(0)
     private var dialog by mutableStateOf<Dialog>(Dialog.None)
-    private val prefs by lazy { getSharedPreferences("scale_shifter", MODE_PRIVATE) }
+    private val prefs by lazy {
+        getSharedPreferences("scale_shifter", MODE_PRIVATE)
+    }
 
-    /** Initializes app state from preferences and catalogs, then sets the Compose content. */
+    /**
+     * Initializes app state from preferences and catalogs, then sets the
+     * Compose content.
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(AndroidColor.rgb(16, 21, 28)),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.rgb(16, 21, 28))
+            navigationBarStyle = SystemBarStyle.dark(
+                AndroidColor.rgb(16, 21, 28)
+            )
         )
         catalog = Catalog(this)
         player = NotePlayer(this)
         try {
             val scales = catalog.scales()
             val tunings = catalog.tunings()
-            val tuning = tunings.firstOrNull { it.id == prefs.getLong("tuning", 1) } ?: tunings.first()
-            val savedNotes = prefs.getString("notes", null)?.split(',')?.mapNotNull { name -> Note.entries.firstOrNull { it.name == name } }
-            val current = if (savedNotes?.size == 6) tuning.copy(notes = savedNotes) else tuning
-            val scale = scales.firstOrNull { it.id == prefs.getInt("scale", 8) } ?: scales.first()
-            val note = Note.entries.firstOrNull { it.name == prefs.getString("key", "C") } ?: Note.C
-            board = FretBoard(current, scale, note, prefs.getInt("capo", 0).coerceIn(0, 23))
+            val tuning =
+                tunings.firstOrNull {
+                    it.id == prefs.getLong("tuning", 1)
+                } ?: tunings.first()
+            val savedNotes = prefs.getString("notes", null)
+                ?.split(',')
+                ?.mapNotNull { name ->
+                    Note.entries.firstOrNull { it.name == name }
+                }
+            val current =
+                if (savedNotes?.size == 6) {
+                    tuning.copy(notes = savedNotes)
+                } else {
+                    tuning
+                }
+            val scale =
+                scales.firstOrNull {
+                    it.id == prefs.getInt("scale", 8)
+                } ?: scales.first()
+            val note =
+                Note.entries.firstOrNull {
+                    it.name == prefs.getString("key", "C")
+                } ?: Note.C
+            board = FretBoard(
+                current,
+                scale,
+                note,
+                prefs.getInt("capo", 0).coerceIn(0, 23)
+            )
             displayMode = prefs.getString("display", "SCALE") ?: "SCALE"
             notation = prefs.getString("notation", "SHARP") ?: "SHARP"
             leftHanded = prefs.getBoolean("left", false)
@@ -127,27 +162,57 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             MaterialTheme(colorScheme = darkColorScheme(
-                primary = Mint, onPrimary = Canvas, background = Canvas, surface = Surface,
-                onSurface = TextPrimary, onBackground = TextPrimary, tertiary = Coral
+                primary = Mint,
+                onPrimary = Canvas,
+                background = Canvas,
+                surface = Surface,
+                onSurface = TextPrimary,
+                onBackground = TextPrimary,
+                tertiary = Coral
             )) {
                 val error = loadError
-                if (error != null) Text(error, color = TextPrimary, modifier = Modifier.fillMaxSize().background(Canvas).windowInsetsPadding(WindowInsets.safeDrawing))
+                if (error != null) {
+                    Text(
+                        error,
+                        color = TextPrimary,
+                        modifier = Modifier.fillMaxSize()
+                            .background(Canvas)
+                            .windowInsetsPadding(WindowInsets.safeDrawing)
+                    )
+                }
                 else App()
             }
         }
     }
 
-    /** Persists the current board and display settings to shared preferences. */
+    /**
+     * Persists the current board and display settings to shared preferences.
+     */
     private fun save() {
-        prefs.edit().putLong("tuning", board.tuning.id).putString("notes", board.tuning.notes.joinToString(",") { it.name })
-            .putInt("scale", board.scale.id).putString("key", board.root.name).putInt("capo", board.capo)
-            .putString("display", displayMode).putString("notation", notation).putBoolean("left", leftHanded).apply()
+        prefs.edit()
+            .putLong("tuning", board.tuning.id)
+            .putString(
+                "notes",
+                board.tuning.notes.joinToString(",") { it.name }
+            )
+            .putInt("scale", board.scale.id)
+            .putString("key", board.root.name)
+            .putInt("capo", board.capo)
+            .putString("display", displayMode)
+            .putString("notation", notation)
+            .putBoolean("left", leftHanded)
+            .apply()
     }
 
-    /** Saves state and triggers recomposition to reflect the current settings. */
+    /**
+     * Saves state and triggers recomposition to reflect the current settings.
+     */
     private fun refresh() { save(); version++ }
 
-    /** Stops tuner and note playback when the activity is no longer in the foreground. */
+    /**
+     * Stops tuner and note playback when the activity is no longer in the
+     * foreground.
+     */
     override fun onPause() {
         dialog = Dialog.None
         if (::player.isInitialized) player.stop()
@@ -161,39 +226,121 @@ class MainActivity : ComponentActivity() {
     private fun App() {
         version // read to subscribe to board changes
         val context = LocalContext.current
-        val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) dialog = Dialog.Tuner
-            else Toast.makeText(context, "Microphone permission required", Toast.LENGTH_LONG).show()
+        val permission = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted) {
+                dialog = Dialog.Tuner
+            } else {
+                Toast.makeText(
+                    context,
+                    "Microphone permission required",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
         val toolbarScroll = rememberScrollState()
-        Box(Modifier.fillMaxSize().background(Canvas).windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 12.dp, vertical = 8.dp))
-        {
+        Box(
+            Modifier.fillMaxSize()
+                .background(Canvas)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
             val barHeight = minOf(48.dp)
             Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().height(barHeight).horizontalScroll(toolbarScroll), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .height(barHeight)
+                        .horizontalScroll(toolbarScroll),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     IconPill(R.drawable.ic_tuner, "Tuner", emphasized = true) {
-                        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) dialog = Dialog.Tuner
-                        else permission.launch(Manifest.permission.RECORD_AUDIO)
+                        if (
+                            checkSelfPermission(
+                                Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+                        ) {
+                            dialog = Dialog.Tuner
+                        } else {
+                            permission.launch(
+                                Manifest.permission.RECORD_AUDIO
+                            )
+                        }
                     }
-                    Pill(" ${board.tuning.display(flat)}  ▾") { dialog = Dialog.Tuning }
-                    IconPill(R.drawable.ic_save_tuning, "Save tuning") { dialog = Dialog.SaveTuning }
+                    Pill(" ${board.tuning.display(flat)}  ▾") {
+                        dialog = Dialog.Tuning
+                    }
+                    IconPill(
+                        R.drawable.ic_save_tuning,
+                        "Save tuning"
+                    ) { dialog = Dialog.SaveTuning }
                     Pill(" ${board.scale.name}  ▾") { dialog = Dialog.Scale }
-                    Pill(" ${board.root.display(flat)}  ▾") { dialog = Dialog.Key }
-                    IconPill(R.drawable.ic_tune_all, "Tune all strings down", "−") {
-                        GuitarString.entries.forEach { board.tune(it, -1) }; refresh()
+                    Pill(" ${board.root.display(flat)}  ▾") {
+                        dialog = Dialog.Key
                     }
-                    IconPill(R.drawable.ic_tune_all, "Tune all strings up", "+") {
-                        GuitarString.entries.forEach { board.tune(it, 1) }; refresh()
+                    IconPill(
+                        R.drawable.ic_tune_all,
+                        "Tune all strings down",
+                        "−"
+                    ) {
+                        GuitarString.entries.forEach {
+                            board.tune(it, -1)
+                        }
+                        refresh()
                     }
-                    IconPill(R.drawable.ic_capo, "Decrease capo", "−") { board.capo = (board.capo - 1).coerceAtLeast(0); refresh() }
-                    Text("${board.capo}", color = Mint, fontSize = 15.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                        modifier = Modifier.width(28.dp).semantics { contentDescription = "Capo ${board.capo}" })
-                    IconPill(R.drawable.ic_capo, "Increase capo", "+") { board.capo = (board.capo + 1).coerceAtMost(23); refresh() }
-                    IconPill(R.drawable.ic_strum, "Strum") { player.strum(board) }
-                    IconPill(R.drawable.ic_settings, "Settings") { dialog = Dialog.Settings }
+                    IconPill(
+                        R.drawable.ic_tune_all,
+                        "Tune all strings up",
+                        "+"
+                    ) {
+                        GuitarString.entries.forEach {
+                            board.tune(it, 1)
+                        }
+                        refresh()
+                    }
+                    IconPill(
+                        R.drawable.ic_capo,
+                        "Decrease capo",
+                        "−"
+                    ) {
+                        board.capo =
+                            (board.capo - 1).coerceAtLeast(0)
+                        refresh()
+                    }
+                    Text(
+                        "${board.capo}",
+                        color = Mint,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(28.dp).semantics {
+                            contentDescription = "Capo ${board.capo}"
+                        }
+                    )
+                    IconPill(
+                        R.drawable.ic_capo,
+                        "Increase capo",
+                        "+"
+                    ) {
+                        board.capo =
+                            (board.capo + 1).coerceAtMost(23)
+                        refresh()
+                    }
+                    IconPill(R.drawable.ic_strum, "Strum") {
+                        player.strum(board)
+                    }
+                    IconPill(
+                        R.drawable.ic_settings,
+                        "Settings"
+                    ) { dialog = Dialog.Settings }
                 }
-                FretBoardView(Modifier.fillMaxWidth().weight(1f).padding(top = 6.dp), version)
+                FretBoardView(
+                    Modifier.fillMaxWidth()
+                        .weight(1f)
+                        .padding(top = 6.dp),
+                    version
+                )
             }
         }
         Dialogs(context)
@@ -202,25 +349,82 @@ class MainActivity : ComponentActivity() {
     /** Draws the header and six string rows of the fretboard. */
     @Composable
     private fun FretBoardView(modifier: Modifier, boardVersion: Int) {
-        val frets = if (leftHanded) (0..23).reversed().toList() else (0..23).toList()
+        val frets =
+            if (leftHanded) {
+                (0..23).reversed().toList()
+            } else {
+                (0..23).toList()
+            }
         val markedFrets = listOf(3, 5, 7, 9, 12, 15, 17, 19, 21)
-        Column(modifier.clip(RoundedCornerShape(16.dp)).background(Surface).border(1.dp, Border, RoundedCornerShape(16.dp))
-            .horizontalScroll(rememberScrollState()).padding(8.dp)) {
-            Row(Modifier.weight(0.67f), verticalAlignment = Alignment.CenterVertically) {
-                Text("STRING", color = TextMuted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.08.sp,
-                    textAlign = TextAlign.Center, modifier = Modifier.width(144.dp))
+        Column(
+            modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(Surface)
+                .border(1.dp, Border, RoundedCornerShape(16.dp))
+                .horizontalScroll(rememberScrollState())
+                .padding(8.dp)
+        ) {
+            Row(
+                Modifier.weight(0.67f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "STRING",
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.08.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(144.dp)
+                )
                 frets.forEach { fret ->
-                    Text(if (fret == 0) "OPEN" else fret.toString(), color = if (fret in markedFrets) Mint else TextMuted,
-                        fontSize = 11.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(52.dp))
+                    Text(
+                        if (fret == 0) "OPEN" else fret.toString(),
+                        color = if (fret in markedFrets) Mint else TextMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(52.dp)
+                    )
                 }
             }
             GuitarString.entries.forEach { string ->
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.width(144.dp).fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
-                        Pill("−", Modifier.width(48.dp).fillMaxHeight().padding(vertical = 2.dp), "Tune ${string.name} down") { board.tune(string, -1); refresh() }
-                        Text(board.tuning.notes[string.ordinal].display(flat), color = TextPrimary, fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(40.dp))
-                        Pill("+", Modifier.width(48.dp).fillMaxHeight().padding(vertical = 2.dp), "Tune ${string.name} up") { board.tune(string, 1); refresh() }
+                Row(
+                    Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        Modifier.width(144.dp).fillMaxHeight(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Pill(
+                            "−",
+                            Modifier.width(48.dp)
+                                .fillMaxHeight()
+                                .padding(vertical = 2.dp),
+                            "Tune ${string.name} down"
+                        ) {
+                            board.tune(string, -1)
+                            refresh()
+                        }
+                        Text(
+                            board.tuning.notes[string.ordinal].display(flat),
+                            color = TextPrimary,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.width(40.dp)
+                        )
+                        Pill(
+                            "+",
+                            Modifier.width(48.dp)
+                                .fillMaxHeight()
+                                .padding(vertical = 2.dp),
+                            "Tune ${string.name} up"
+                        ) {
+                            board.tune(string, 1)
+                            refresh()
+                        }
                     }
                     frets.forEach { fret ->
                         key(boardVersion) { FretCell(string, fret) }
@@ -235,15 +439,45 @@ class MainActivity : ComponentActivity() {
     private fun FretCell(string: GuitarString, fret: Int) {
         val position = board.position(string, fret)
         val active = fret >= board.capo
-        val visible = displayMode == "ALL" || displayMode == "SCALE" && position.scaleNote && active
-        val text = if (!visible) "" else if (notation == "INTERVAL") position.interval else position.note.display(flat)
-        val description = "${string.name}, ${if (fret == 0) "open string" else "fret $fret"}, ${position.note.display(flat)}"
+        val visible =
+            displayMode == "ALL" ||
+                displayMode == "SCALE" &&
+                position.scaleNote &&
+                active
+        val text =
+            if (!visible) {
+                ""
+            } else if (notation == "INTERVAL") {
+                position.interval
+            } else {
+                position.note.display(flat)
+            }
+        val description =
+            "${string.name}, " +
+                "${if (fret == 0) "open string" else "fret $fret"}, " +
+                position.note.display(flat)
         val clickable = displayMode == "ALL" || position.scaleNote && active
         var modifier = Modifier.width(52.dp).fillMaxHeight()
-            .background(if (fret == board.capo && fret > 0) Raised else Color.Transparent)
+            .background(
+                if (fret == board.capo && fret > 0) {
+                    Raised
+                } else {
+                    Color.Transparent
+                }
+            )
             .drawBehind {
-                drawLine(Border, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 1.dp.toPx())
-                drawLine(Border, Offset(size.width, 0f), Offset(size.width, size.height), 1.dp.toPx())
+                drawLine(
+                    Border,
+                    Offset(0f, size.height / 2),
+                    Offset(size.width, size.height / 2),
+                    1.dp.toPx()
+                )
+                drawLine(
+                    Border,
+                    Offset(size.width, 0f),
+                    Offset(size.width, size.height),
+                    1.dp.toPx()
+                )
             }
             .semantics { contentDescription = description }
         if (clickable) modifier = modifier.clickable { player.play(position) }
@@ -255,9 +489,24 @@ class MainActivity : ComponentActivity() {
                     active && position.scaleNote -> Mint
                     else -> Raised
                 }
-                Box(Modifier.size(marker).clip(CircleShape).background(color), contentAlignment = Alignment.Center) {
-                    Text(text, color = if (color == Raised) TextPrimary else Canvas, fontSize = minOf(13.sp.value, marker.value * 0.45f).sp,
-                        fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Box(
+                    Modifier.size(marker)
+                        .clip(CircleShape)
+                        .background(color),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text,
+                        color = if (color == Raised) TextPrimary else Canvas,
+                        fontSize =
+                            minOf(
+                                13.sp.value,
+                                marker.value * 0.45f
+                            ).sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
         }
@@ -265,30 +514,87 @@ class MainActivity : ComponentActivity() {
 
     /** Rounded text button. */
     @Composable
-    private fun Pill(text: String, modifier: Modifier = Modifier.fillMaxHeight(), description: String? = null, emphasized: Boolean = false, onClick: () -> Unit) {
+    private fun Pill(
+        text: String,
+        modifier: Modifier = Modifier.fillMaxHeight(),
+        description: String? = null,
+        emphasized: Boolean = false,
+        onClick: () -> Unit
+    ) {
         val shape = RoundedCornerShape(25.dp)
         Box(modifier.clip(shape).background(if (emphasized) Mint else Raised)
-            .then(if (emphasized) Modifier else Modifier.border(1.dp, Border, shape))
+            .then(
+                if (emphasized) {
+                    Modifier
+                } else {
+                    Modifier.border(1.dp, Border, shape)
+                }
+            )
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { if (description != null) contentDescription = description }
+            .semantics {
+                if (description != null) {
+                    contentDescription = description
+                }
+            }
             .padding(horizontal = if (description == null) 14.dp else 0.dp),
             contentAlignment = Alignment.Center) {
-            Text(text, color = if (emphasized) Canvas else TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+            Text(
+                text,
+                color = if (emphasized) Canvas else TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false
+            )
         }
     }
 
     /** Accessible icon button, optionally showing [sign] beside the icon. */
     @Composable
-    private fun IconPill(icon: Int, description: String, sign: String? = null, emphasized: Boolean = false, onClick: () -> Unit) {
+    private fun IconPill(
+        icon: Int,
+        description: String,
+        sign: String? = null,
+        emphasized: Boolean = false,
+        onClick: () -> Unit
+    ) {
         val shape = RoundedCornerShape(25.dp)
         val color = if (emphasized) Canvas else TextPrimary
-        Row(Modifier.width(48.dp).fillMaxHeight().clip(shape).background(if (emphasized) Mint else Raised)
-            .then(if (emphasized) Modifier else Modifier.border(1.dp, Border, shape))
+        Row(
+            Modifier.width(48.dp)
+                .fillMaxHeight()
+                .clip(shape)
+                .background(if (emphasized) Mint else Raised)
+            .then(
+                if (emphasized) {
+                    Modifier
+                } else {
+                    Modifier.border(1.dp, Border, shape)
+                }
+            )
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Image(painterResource(icon), null, Modifier.width(24.dp).fillMaxHeight().padding(vertical = 8.dp), colorFilter = ColorFilter.tint(color))
-            if (sign != null) Text(sign, color = color, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(16.dp), textAlign = TextAlign.Center)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Image(
+                painterResource(icon),
+                null,
+                Modifier.width(24.dp)
+                    .fillMaxHeight()
+                    .padding(vertical = 8.dp),
+                colorFilter = ColorFilter.tint(color)
+            )
+            if (sign != null) {
+                Text(
+                    sign,
+                    color = color,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.width(16.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 
@@ -296,64 +602,151 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Dialogs(context: android.content.Context) {
         val close = { dialog = Dialog.None }
-        val cancel: @Composable () -> Unit = { TextButton(onClick = close) { Text("Cancel") } }
+        val cancel: @Composable () -> Unit = {
+            TextButton(onClick = close) { Text("Cancel") }
+        }
         when (val d = dialog) {
             Dialog.None -> {}
-            Dialog.Key -> ListDialog("Key", Note.entries.map { it.display(flat) }, close) { board.root = Note.entries[it]; close(); refresh() }
+            Dialog.Key -> ListDialog(
+                "Key",
+                Note.entries.map { it.display(flat) },
+                close
+            ) {
+                board.root = Note.entries[it]
+                close()
+                refresh()
+            }
             Dialog.Scale -> {
                 val scales = remember { catalog.scales() }
-                ListDialog("Scale", scales.map { it.name }, close) { board.scale = scales[it]; close(); refresh() }
+                ListDialog(
+                    "Scale",
+                    scales.map { it.name },
+                    close
+                ) {
+                    board.scale = scales[it]
+                    close()
+                    refresh()
+                }
             }
             Dialog.Tuning -> {
                 val tunings = remember(version) { catalog.tunings() }
-                ListDialog("Select tuning", tunings.map { "${it.display(flat)}  ${it.description}" }, close,
-                    neutral = { TextButton(onClick = { dialog = Dialog.DeleteTuning }) { Text("Delete") } }) {
-                    board.tuning = tunings[it]; close(); refresh()
+                ListDialog(
+                    "Select tuning",
+                    tunings.map {
+                        "${it.display(flat)}  ${it.description}"
+                    },
+                    close,
+                    neutral = {
+                        TextButton(
+                            onClick = { dialog = Dialog.DeleteTuning }
+                        ) { Text("Delete") }
+                    }
+                ) {
+                    board.tuning = tunings[it]
+                    close()
+                    refresh()
                 }
             }
             Dialog.SaveTuning -> {
                 var description by remember { mutableStateOf("") }
-                AlertDialog(onDismissRequest = close, title = { Text("Save tuning") },
-                    text = { OutlinedTextField(description, { description = it }, placeholder = { Text("Description") }, singleLine = true) },
+                AlertDialog(
+                    onDismissRequest = close,
+                    title = { Text("Save tuning") },
+                    text = {
+                        OutlinedTextField(
+                            description,
+                            { description = it },
+                            placeholder = { Text("Description") },
+                            singleLine = true
+                        )
+                    },
                     confirmButton = {
                         TextButton(onClick = {
                             val text = description.trim()
                             val id = catalog.addTuning(board.tuning, text)
-                            board.tuning = board.tuning.copy(id = id, description = text, locked = false)
+                            board.tuning = board.tuning.copy(
+                                id = id,
+                                description = text,
+                                locked = false
+                            )
                             close(); refresh()
                         }) { Text("Save") }
                     }, dismissButton = cancel)
             }
             Dialog.DeleteTuning -> {
-                val tunings = remember { catalog.tunings().filterNot { it.locked } }
+                val tunings = remember {
+                    catalog.tunings().filterNot { it.locked }
+                }
                 if (tunings.isEmpty()) {
-                    Toast.makeText(context, "No tunings available to delete", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        "No tunings available to delete",
+                        Toast.LENGTH_SHORT
+                    ).show()
                     close()
-                } else ListDialog("Delete tuning", tunings.map { "${it.display()}  ${it.description}" }, close) {
+                } else ListDialog(
+                    "Delete tuning",
+                    tunings.map {
+                        "${it.display()}  ${it.description}"
+                    },
+                    close
+                ) {
                     dialog = Dialog.ConfirmDelete(tunings[it])
                 }
             }
-            is Dialog.ConfirmDelete -> AlertDialog(onDismissRequest = close, text = { Text("Delete ${d.tuning.description}?") },
+            is Dialog.ConfirmDelete -> AlertDialog(
+                onDismissRequest = close,
+                text = { Text("Delete ${d.tuning.description}?") },
                 confirmButton = {
                     TextButton(onClick = {
                         catalog.deleteTuning(d.tuning)
-                        if (board.tuning.id == d.tuning.id) board.tuning = catalog.tunings().first { it.id == 1L }
+                        if (board.tuning.id == d.tuning.id) {
+                            board.tuning =
+                                catalog.tunings().first { it.id == 1L }
+                        }
                         close(); refresh()
                     }) { Text("Delete") }
                 }, dismissButton = cancel)
-            Dialog.Settings -> ListDialog("Settings",
-                listOf("Note display: ${settingLabel(displayMode)}", "Notation: ${settingLabel(notation)}", "Left-handed: ${if (leftHanded) "Yes" else "No"}"),
-                close, closeLabel = "Close") {
+            Dialog.Settings -> ListDialog(
+                "Settings",
+                listOf(
+                    "Note display: ${settingLabel(displayMode)}",
+                    "Notation: ${settingLabel(notation)}",
+                    "Left-handed: ${
+                        if (leftHanded) "Yes" else "No"
+                    }"
+                ),
+                close,
+                closeLabel = "Close"
+            ) {
                 when (it) {
                     0, 1 -> dialog = Dialog.Choice(it)
-                    else -> { leftHanded = !leftHanded; close(); refresh() }
+                    else -> {
+                        leftHanded = !leftHanded
+                        close()
+                        refresh()
+                    }
                 }
             }
             is Dialog.Choice -> {
-                val choices = if (d.setting == 0) listOf("ALL", "SCALE", "NONE") else listOf("SHARP", "FLAT", "INTERVAL")
-                ListDialog(if (d.setting == 0) "Note display" else "Notation", choices.map { settingLabel(it) }, close) {
-                    if (d.setting == 0) displayMode = choices[it] else notation = choices[it]
-                    close(); refresh()
+                val choices =
+                    if (d.setting == 0) {
+                        listOf("ALL", "SCALE", "NONE")
+                    } else {
+                        listOf("SHARP", "FLAT", "INTERVAL")
+                    }
+                ListDialog(
+                    if (d.setting == 0) "Note display" else "Notation",
+                    choices.map { settingLabel(it) },
+                    close
+                ) {
+                    if (d.setting == 0) {
+                        displayMode = choices[it]
+                    } else {
+                        notation = choices[it]
+                    }
+                    close()
+                    refresh()
                 }
             }
             Dialog.Tuner -> TunerDialog(close)
@@ -362,19 +755,34 @@ class MainActivity : ComponentActivity() {
 
     /** Dialog showing a clickable list of [items]. */
     @Composable
-    private fun ListDialog(title: String, items: List<String>, close: () -> Unit, closeLabel: String = "Cancel",
-                           neutral: (@Composable () -> Unit)? = null, onPick: (Int) -> Unit) {
+    private fun ListDialog(
+        title: String,
+        items: List<String>,
+        close: () -> Unit,
+        closeLabel: String = "Cancel",
+        neutral: (@Composable () -> Unit)? = null,
+        onPick: (Int) -> Unit
+    ) {
         AlertDialog(onDismissRequest = close, title = { Text(title) },
             text = {
                 LazyColumn {
                     items(items.size) { index ->
-                        Text(items[index], color = TextPrimary, fontSize = 16.sp,
-                            modifier = Modifier.fillMaxWidth().clickable { onPick(index) }.padding(vertical = 12.dp))
+                        Text(
+                            items[index],
+                            color = TextPrimary,
+                            fontSize = 16.sp,
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable { onPick(index) }
+                                .padding(vertical = 12.dp)
+                        )
                     }
                 }
             },
             confirmButton = { neutral?.invoke() },
-            dismissButton = { TextButton(onClick = close) { Text(closeLabel) } })
+            dismissButton = {
+                TextButton(onClick = close) { Text(closeLabel) }
+            }
+        )
     }
 
     /** Tuner dialog that listens to the microphone while visible. */
@@ -385,8 +793,18 @@ class MainActivity : ComponentActivity() {
             val tuner = GuitarTuner { output = it }.also { it.start() }
             onDispose { tuner.stop() }
         }
-        AlertDialog(onDismissRequest = close, title = { Text("Tuner") },
-            text = { Text(output, fontSize = 24.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)) },
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text("Tuner") },
+            text = {
+                Text(
+                    output,
+                    fontSize = 24.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(vertical = 24.dp)
+                )
+            },
             confirmButton = { TextButton(onClick = close) { Text("Close") } })
     }
 

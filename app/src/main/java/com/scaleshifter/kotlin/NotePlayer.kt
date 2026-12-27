@@ -5,17 +5,29 @@ import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 
-/** Plays individual note assets and schedules sequential playback for a fretboard strum. */
+/**
+ * Plays individual note assets and schedules sequential playback for a
+ * fretboard strum.
+ */
 class NotePlayer(private val context: Context) {
     private val handler = Handler(Looper.getMainLooper())
     private val players = mutableSetOf<MediaPlayer>()
 
-    /** Plays the MIDI asset corresponding to [position], releasing the player when playback ends. */
+    /**
+     * Plays the MIDI asset corresponding to [position], releasing the player
+     * when playback ends.
+     */
     fun play(position: Position) {
         val player = MediaPlayer()
         try {
-            context.assets.openFd("${position.octave}_${position.note.assetName()}.mid").use {
-                player.setDataSource(it.fileDescriptor, it.startOffset, it.length)
+            val asset =
+                "${position.octave}_${position.note.assetName()}.mid"
+            context.assets.openFd(asset).use {
+                player.setDataSource(
+                    it.fileDescriptor,
+                    it.startOffset,
+                    it.length
+                )
             }
             players.add(player)
             player.setOnCompletionListener { release(it) }
@@ -30,8 +42,12 @@ class NotePlayer(private val context: Context) {
     /** Cancels any pending strum and plays the board's strings in sequence. */
     fun strum(board: FretBoard) {
         handler.removeCallbacksAndMessages(null)
-        val notes = GuitarString.entries.reversed().map { board.position(it, board.capo) }
-        notes.forEachIndexed { index, note -> handler.postDelayed({ play(note) }, index * 300L) }
+        val notes = GuitarString.entries.reversed().map {
+            board.position(it, board.capo)
+        }
+        notes.forEachIndexed { index, note ->
+            handler.postDelayed({ play(note) }, index * 300L)
+        }
     }
 
     /** Removes [player] from the active set and releases its resources. */
