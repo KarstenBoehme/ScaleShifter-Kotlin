@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
@@ -308,7 +309,12 @@ class MainActivity : ComponentActivity() {
                     Pill(" ${board.tuning.display(flat)}  ▾") {
                         dialog = Dialog.Tuning
                     }
-                    IconPill(R.drawable.ic_strum, "Strum") {
+                    IconPill(
+                        R.drawable.ic_strum,
+                        "Strum",
+                        buttonWidth = 56.dp,
+                        iconWidth = 32.dp
+                    ) {
                         player.strum(board)
                     }
                     Pill(" ${board.scale.name}  ▾") { dialog = Dialog.Scale }
@@ -635,12 +641,14 @@ class MainActivity : ComponentActivity() {
         description: String,
         sign: String? = null,
         emphasized: Boolean = false,
+        buttonWidth: Dp = 48.dp,
+        iconWidth: Dp = 24.dp,
         onClick: () -> Unit
     ) {
         val shape = RoundedCornerShape(25.dp)
         val color = if (emphasized) Canvas else TextPrimary
         Row(
-            Modifier.width(48.dp)
+            Modifier.width(buttonWidth)
                 .fillMaxHeight()
                 .clip(shape)
                 .background(if (emphasized) Mint else Raised)
@@ -659,7 +667,7 @@ class MainActivity : ComponentActivity() {
             Image(
                 painterResource(icon),
                 null,
-                Modifier.width(24.dp)
+                Modifier.width(iconWidth)
                     .fillMaxHeight()
                     .padding(vertical = 8.dp),
                 colorFilter = ColorFilter.tint(color)
