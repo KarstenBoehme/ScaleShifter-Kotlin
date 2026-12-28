@@ -55,4 +55,28 @@ class FretBoard(
             interval(root, note)
         )
     }
+
+    /** Returns whether [fret] belongs to the selected CAGED position. */
+    fun isInPattern(fret: Int, pattern: CagedPattern): Boolean {
+        require(fret in 0 until FRET_COUNT)
+        val lowERootFret = (0..11).first {
+            position(GuitarString.LOW_E, it).note == root
+        }
+        return pattern.contains(fret, lowERootFret)
+    }
+}
+
+/** Five neighboring fretboard positions in the CAGED system. */
+enum class CagedPattern(private val fretOffset: Int) {
+    C(4),
+    A(-6),
+    G(-4),
+    E(0),
+    D(2);
+
+    internal fun contains(fret: Int, lowERootFret: Int): Boolean =
+        (-2..2).any { octave ->
+            val patternRoot = lowERootFret + fretOffset + octave * 12
+            fret in (patternRoot - 1)..(patternRoot + 3)
+        }
 }

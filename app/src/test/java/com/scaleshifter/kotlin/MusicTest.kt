@@ -80,6 +80,18 @@ class MusicTest {
         assertFalse(outsideScale.isDimmed("SCALE", true, null))
     }
 
+    @Test fun cagedPatternsUseRootRelativePositionsAndRepeatAtTheOctave() {
+        val board = FretBoard(standard, major, Note.C)
+
+        assertTrue(board.isInPattern(12, CagedPattern.C))
+        assertFalse(board.isInPattern(8, CagedPattern.C))
+        assertTrue(board.isInPattern(3, CagedPattern.A))
+        assertTrue(board.isInPattern(5, CagedPattern.G))
+        assertTrue(board.isInPattern(8, CagedPattern.E))
+        assertTrue(board.isInPattern(10, CagedPattern.D))
+        assertTrue(board.isInPattern(20, CagedPattern.E))
+    }
+
     /**
      * Confirms that scale construction wraps correctly across the chromatic
      * octave boundary.

@@ -97,6 +97,7 @@ private sealed interface Dialog {
     ) : Dialog
     data object Settings : Dialog
     data class Choice(val setting: Int) : Dialog
+    data object CagedPattern : Dialog
     data object Tuner : Dialog
     data class ChordChoice(val root: Note) : Dialog
 }
@@ -111,6 +112,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var player: NotePlayer
     private var displayMode = "SCALE"
     private var notation = "SHARP"
+    private var cagedPattern by mutableStateOf<CagedPattern?>(null)
     private var leftHanded = false
     private var loadError: String? = null
     private var version by mutableIntStateOf(0)
@@ -169,6 +171,10 @@ class MainActivity : ComponentActivity() {
             )
             displayMode = prefs.getString("display", "SCALE") ?: "SCALE"
             notation = prefs.getString("notation", "SHARP") ?: "SHARP"
+            cagedPattern = prefs.getString("caged_pattern", null)
+                ?.let { value ->
+                    CagedPattern.entries.firstOrNull { it.name == value }
+                }
             leftHanded = prefs.getBoolean("left", false)
             val chordRoot = Note.entries.firstOrNull {
                 it.name == prefs.getString("chord_root", null)
@@ -224,6 +230,7 @@ class MainActivity : ComponentActivity() {
             .putInt("capo", board.capo)
             .putString("display", displayMode)
             .putString("notation", notation)
+            .putString("caged_pattern", cagedPattern?.name)
             .putBoolean("left", leftHanded)
             .putString("chord_root", chord?.root?.name)
             .putString("chord_type", chord?.type?.name)
@@ -325,6 +332,9 @@ class MainActivity : ComponentActivity() {
                     Pill(" ${board.scale.name}  ▾") { dialog = Dialog.Scale }
                     Pill(" ${board.root.display(flat)}  ▾") {
                         dialog = Dialog.Key
+                    }
+                    Pill("CAGED: ${cagedPattern?.name ?: "Off"}  ▾") {
+                        dialog = Dialog.CagedPattern
                     }
                     IconPill(
                         R.drawable.ic_settings,
@@ -596,11 +606,15 @@ class MainActivity : ComponentActivity() {
                 Box(
                     Modifier.size(marker)
                         .alpha(
-                            if (position.isDimmed(
+                            if (
+                                position.isDimmed(
                                     displayMode,
                                     active,
                                     if (selectedChord != null) chordNotes else null
-                                )
+                                ) ||
+                                cagedPattern?.let {
+                                    !board.isInPattern(fret, it)
+                                } == true
                             ) 0.5f else 1f
                         )
                         .clip(CircleShape)
@@ -926,6 +940,23 @@ class MainActivity : ComponentActivity() {
                     } else {
                         notation = choices[it]
                     }
+                    close()
+                    refresh()
+                }
+            }
+            Dialog.CagedPattern -> {
+                val choices = listOf("Off") + CagedPattern.entries.map {
+                    "${it.name} shape"
+                }
+                RadioListDialog(
+                    title = "CAGED pattern",
+                    items = choices,
+                    initialIndex = cagedPattern?.let {
+                        CagedPattern.entries.indexOf(it) + 1
+                    } ?: 0,
+                    close = close
+                ) { index ->
+                    cagedPattern = CagedPattern.entries.getOrNull(index - 1)
                     close()
                     refresh()
                 }
