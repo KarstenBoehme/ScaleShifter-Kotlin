@@ -290,6 +290,10 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    IconPill(
+                        R.drawable.ic_save_tuning,
+                        "Save tuning"
+                    ) { dialog = Dialog.SaveTuning }
                     chord?.let { selected ->
                         Pill(
                             "${selected.root.display(flat)} ${selected.type.label}  ×",
@@ -304,64 +308,12 @@ class MainActivity : ComponentActivity() {
                     Pill(" ${board.tuning.display(flat)}  ▾") {
                         dialog = Dialog.Tuning
                     }
-                    IconPill(
-                        R.drawable.ic_save_tuning,
-                        "Save tuning"
-                    ) { dialog = Dialog.SaveTuning }
+                    IconPill(R.drawable.ic_strum, "Strum") {
+                        player.strum(board)
+                    }
                     Pill(" ${board.scale.name}  ▾") { dialog = Dialog.Scale }
                     Pill(" ${board.root.display(flat)}  ▾") {
                         dialog = Dialog.Key
-                    }
-                    IconPill(
-                        R.drawable.ic_tune_all,
-                        "Tune all strings down",
-                        "−"
-                    ) {
-                        GuitarString.entries.forEach {
-                            board.tune(it, -1)
-                        }
-                        refresh()
-                    }
-                    IconPill(
-                        R.drawable.ic_tune_all,
-                        "Tune all strings up",
-                        "+"
-                    ) {
-                        GuitarString.entries.forEach {
-                            board.tune(it, 1)
-                        }
-                        refresh()
-                    }
-                    IconPill(
-                        R.drawable.ic_capo,
-                        "Decrease capo",
-                        "−"
-                    ) {
-                        board.capo =
-                            (board.capo - 1).coerceAtLeast(0)
-                        refresh()
-                    }
-                    Text(
-                        "${board.capo}",
-                        color = Mint,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.width(28.dp).semantics {
-                            contentDescription = "Capo ${board.capo}"
-                        }
-                    )
-                    IconPill(
-                        R.drawable.ic_capo,
-                        "Increase capo",
-                        "+"
-                    ) {
-                        board.capo =
-                            (board.capo + 1).coerceAtMost(23)
-                        refresh()
-                    }
-                    IconPill(R.drawable.ic_strum, "Strum") {
-                        player.strum(board)
                     }
                     IconPill(
                         R.drawable.ic_settings,
@@ -403,15 +355,39 @@ class MainActivity : ComponentActivity() {
                 Modifier.weight(0.67f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "STRING",
-                    color = TextMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.08.sp,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.width(144.dp)
-                )
+                Row(
+                    Modifier.width(144.dp).fillMaxHeight(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconPill(
+                        R.drawable.ic_tune_all,
+                        "Tune all strings down",
+                        "−"
+                    ) {
+                        GuitarString.entries.forEach {
+                            board.tune(it, -1)
+                        }
+                        refresh()
+                    }
+                    Text(
+                        "ALL",
+                        color = TextMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(41.dp)
+                    )
+                    IconPill(
+                        R.drawable.ic_tune_all,
+                        "Tune all strings up",
+                        "+"
+                    ) {
+                        GuitarString.entries.forEach {
+                            board.tune(it, 1)
+                        }
+                        refresh()
+                    }
+                }
                 frets.forEach { fret ->
                     Row(
                         Modifier.width(52.dp),
@@ -810,27 +786,79 @@ class MainActivity : ComponentActivity() {
                         close(); refresh()
                     }) { Text("Delete") }
                 }, dismissButton = cancel)
-            Dialog.Settings -> ListDialog(
-                "Settings",
-                listOf(
-                    "Note display: ${settingLabel(displayMode)}",
-                    "Notation: ${settingLabel(notation)}",
-                    "Left-handed: ${
-                        if (leftHanded) "Yes" else "No"
-                    }"
-                ),
-                close,
-                closeLabel = "Close"
-            ) {
-                when (it) {
-                    0, 1 -> dialog = Dialog.Choice(it)
-                    else -> {
-                        leftHanded = !leftHanded
-                        close()
-                        refresh()
+            Dialog.Settings -> AlertDialog(
+                onDismissRequest = close,
+                title = { Text("Settings") },
+                text = {
+                    Column {
+                        listOf(
+                            "Note display: ${settingLabel(displayMode)}",
+                            "Notation: ${settingLabel(notation)}",
+                            "Left-handed: ${if (leftHanded) "Yes" else "No"}"
+                        ).forEachIndexed { index, item ->
+                            Text(
+                                item,
+                                color = TextPrimary,
+                                fontSize = 16.sp,
+                                modifier = Modifier.fillMaxWidth()
+                                    .clickable {
+                                        if (index < 2) {
+                                            dialog = Dialog.Choice(index)
+                                        } else {
+                                            leftHanded = !leftHanded
+                                            refresh()
+                                        }
+                                    }
+                                    .padding(vertical = 12.dp)
+                            )
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                "Capo",
+                                color = TextPrimary,
+                                fontSize = 16.sp
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                IconPill(
+                                    R.drawable.ic_capo,
+                                    "Decrease capo",
+                                    "−"
+                                ) {
+                                    board.capo =
+                                        (board.capo - 1).coerceAtLeast(0)
+                                    refresh()
+                                }
+                                Text(
+                                    "${board.capo}",
+                                    color = Mint,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.width(28.dp).semantics {
+                                        contentDescription = "Capo ${board.capo}"
+                                    }
+                                )
+                                IconPill(
+                                    R.drawable.ic_capo,
+                                    "Increase capo",
+                                    "+"
+                                ) {
+                                    board.capo =
+                                        (board.capo + 1).coerceAtMost(23)
+                                    refresh()
+                                }
+                            }
+                        }
                     }
-                }
-            }
+                },
+                confirmButton = { TextButton(onClick = close) { Text("Close") } }
+            )
             is Dialog.Choice -> {
                 val choices =
                     if (d.setting == 0) {
