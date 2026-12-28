@@ -80,6 +80,7 @@ private val Border = Color(60, 74, 84)
 private val TextPrimary = Color(239, 244, 241)
 private val TextMuted = Color(162, 179, 183)
 private val Mint = Color(128, 213, 193)
+private val DarkMint = Color(43, 128, 108)
 private val Coral = Color(255, 177, 130)
 
 /** Dialogs that can be displayed above the fretboard. */
@@ -579,7 +580,18 @@ class MainActivity : ComponentActivity() {
                             ) 0.5f else 1f
                         )
                         .clip(CircleShape)
-                        .background(color),
+                        .background(color)
+                        .then(
+                            if (position.isChordToneOutsideScale(
+                                    active,
+                                    if (selectedChord != null) chordNotes else null
+                                )
+                            ) {
+                                Modifier.border(2.dp, DarkMint, CircleShape)
+                            } else {
+                                Modifier
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

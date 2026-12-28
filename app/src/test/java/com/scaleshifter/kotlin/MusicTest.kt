@@ -58,6 +58,18 @@ class MusicTest {
         assertFalse(chordOutsideScale.isVisible("SCALE", true, null))
     }
 
+    @Test fun chordTonesOutsideScaleAreBordered() {
+        val board = FretBoard(standard, major, Note.C)
+        val chordNotes = Chord(Note.C, ChordType.MINOR).notes()
+        val chordOutsideScale = board.position(GuitarString.LOW_E, 11)
+        val chordInsideScale = board.position(GuitarString.LOW_E, 8)
+
+        assertTrue(chordOutsideScale.isChordToneOutsideScale(true, chordNotes))
+        assertFalse(chordOutsideScale.isChordToneOutsideScale(false, chordNotes))
+        assertFalse(chordInsideScale.isChordToneOutsideScale(true, chordNotes))
+        assertFalse(chordInsideScale.isChordToneOutsideScale(true, null))
+    }
+
     @Test fun allNotesDimsNotesOutsideTheScale() {
         val board = FretBoard(standard, major, Note.C)
         val scaleNote = board.position(GuitarString.LOW_E, 0)

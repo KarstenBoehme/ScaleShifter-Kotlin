@@ -28,3 +28,11 @@ internal fun Position.isDimmed(
     } else {
         displayMode == "ALL" && !scaleNote
     }
+
+internal fun Position.isChordToneOutsideScale(
+    active: Boolean,
+    chordNotes: Set<Note>?
+): Boolean =
+    active &&
+        !scaleNote &&
+        chordNotes?.contains(note) == true
