@@ -532,7 +532,7 @@ class MainActivity : ComponentActivity() {
                     Border,
                     Offset(size.width, 0f),
                     Offset(size.width, size.height),
-                    1.dp.toPx()
+                    if (fret == 0) 5.dp.toPx() else 1.dp.toPx()
                 )
                 val markedFret = fret in listOf(3, 5, 7, 9, 12, 15, 17, 19, 21)
                 val doubleMarker = fret == 12 || fret == 24
