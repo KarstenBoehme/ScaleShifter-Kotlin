@@ -1,17 +1,18 @@
-# ScaleShifter – Kotlin-Android-Projekt
+# ScaleShifter – Kotlin Android Project
 
-Separates natives Android-Projekt, das die Xamarin-App nicht verändert. In Android Studio dieses Verzeichnis als Projekt öffnen. Zum Bauen werden JDK 17 oder höher, Android SDK 35 und Gradle 8.11.1 (Wrapper enthalten) benötigt:
+This is a standalone native Android project that does not modify the Xamarin app. Open this directory as a project in Android Studio. JDK 17 or newer, Android SDK 35, and Gradle 8.11.1 (included via the wrapper) are required:
 
 ```bash
 ./gradlew assembleDebug testDebugUnitTest
 ```
 
-Das Debug-APK liegt anschließend unter `app/build/outputs/apk/debug/`.
+The debug APK will then be available at `app/build/outputs/apk/debug/`.
 
-## Enthaltener Funktionsumfang
+## Included Features
 
-- 24 Positionen pro Saite, Tonart, Skala, Intervalle, Kapodaster und Links-/Rechtshänderansicht.
-- Einzelne oder alle Saiten stimmen; gespeicherte Stimmungen auswählen, hinzufügen und löschen.
-- Notenanzeige, Vorzeichen und Einstellungen speichern.
-- Einzelton und Anschlagen mit den bisherigen MIDI-Dateien; Mikrofon-Tuner mit Laufzeitberechtigung.
-- Die ursprünglichen SQLite-Kataloge und MIDI-Dateien befinden sich in `app/src/main/assets/`. Die Stimmungsdatenbank wird beim ersten Start in den privaten Speicher kopiert.
+- 24 frets per string, key, scale, intervals, capo, and left-/right-handed views.
+- Tune individual or all strings; select, add, and delete saved tunings.
+- Save note display, accidentals, and settings.
+- Play individual notes and strumming patterns with the existing MIDI files; microphone tuner with runtime permission.
+- Press and hold a note on the fretboard to select a chord. Its tones are highlighted; other tones are dimmed according to the "Note display" setting. The chord button exits the view. Supported chords include major, minor, major 7, minor 7, diminished, diminished 7, half-diminished 7, and augmented.
+- The original SQLite catalogs and MIDI files are located in `app/src/main/assets/`. The tuning database is copied to private storage on the first launch.
