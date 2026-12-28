@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,6 +65,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.draw.alpha
 
 private val Canvas = Color(16, 21, 28)
 private val Surface = Color(27, 35, 44)
@@ -88,6 +95,7 @@ private sealed interface Dialog {
     data object Settings : Dialog
     data class Choice(val setting: Int) : Dialog
     data object Tuner : Dialog
+    data class ChordChoice(val root: Note) : Dialog
 }
 
 /**
@@ -104,6 +112,7 @@ class MainActivity : ComponentActivity() {
     private var loadError: String? = null
     private var version by mutableIntStateOf(0)
     private var dialog by mutableStateOf<Dialog>(Dialog.None)
+    private var chord by mutableStateOf<Chord?>(null)
     private val prefs by lazy {
         getSharedPreferences("scale_shifter", MODE_PRIVATE)
     }
@@ -157,6 +166,17 @@ class MainActivity : ComponentActivity() {
             displayMode = prefs.getString("display", "SCALE") ?: "SCALE"
             notation = prefs.getString("notation", "SHARP") ?: "SHARP"
             leftHanded = prefs.getBoolean("left", false)
+            val chordRoot = Note.entries.firstOrNull {
+                it.name == prefs.getString("chord_root", null)
+            }
+            val chordType = ChordType.entries.firstOrNull {
+                it.name == prefs.getString("chord_type", null)
+            }
+            chord = if (chordRoot != null && chordType != null) {
+                Chord(chordRoot, chordType)
+            } else {
+                null
+            }
         } catch (e: Exception) {
             loadError = "Catalog could not be loaded: ${e.message}"
         }
@@ -201,6 +221,8 @@ class MainActivity : ComponentActivity() {
             .putString("display", displayMode)
             .putString("notation", notation)
             .putBoolean("left", leftHanded)
+            .putString("chord_root", chord?.root?.name)
+            .putString("chord_type", chord?.type?.name)
             .apply()
     }
 
@@ -266,6 +288,17 @@ class MainActivity : ComponentActivity() {
                             permission.launch(
                                 Manifest.permission.RECORD_AUDIO
                             )
+                        }
+                    }
+                    chord?.let { selected ->
+                        Pill(
+                            "${selected.root.display(flat)} ${selected.type.label}  ×",
+                            Modifier.fillMaxHeight().semantics {
+                                contentDescription = "Clear chord ${selected.root.display(flat)} ${selected.type.label}"
+                            }
+                        ) {
+                            chord = null
+                            refresh()
                         }
                     }
                     Pill(" ${board.tuning.display(flat)}  ▾") {
@@ -356,6 +389,8 @@ class MainActivity : ComponentActivity() {
                 (0..23).toList()
             }
         val markedFrets = listOf(3, 5, 7, 9, 12, 15, 17, 19, 21)
+        val selectedChord = chord
+        val chordNotes = selectedChord?.notes()
         Column(
             modifier
                 .clip(RoundedCornerShape(16.dp))
@@ -427,7 +462,9 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     frets.forEach { fret ->
-                        key(boardVersion) { FretCell(string, fret) }
+                        key(boardVersion) {
+                            FretCell(string, fret, selectedChord, chordNotes)
+                        }
                     }
                 }
             }
@@ -435,20 +472,26 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Draws a single fret cell with its optional note marker. */
+    @OptIn(ExperimentalFoundationApi::class)
     @Composable
-    private fun FretCell(string: GuitarString, fret: Int) {
+    private fun FretCell(
+        string: GuitarString,
+        fret: Int,
+        selectedChord: Chord?,
+        chordNotes: Set<Note>?
+    ) {
         val position = board.position(string, fret)
         val active = fret >= board.capo
-        val visible =
-            displayMode == "ALL" ||
-                displayMode == "SCALE" &&
-                position.scaleNote &&
-                active
+        val visible = position.isVisible(displayMode, active, chordNotes)
         val text =
             if (!visible) {
                 ""
             } else if (notation == "INTERVAL") {
-                position.interval
+                if (selectedChord != null) {
+                    FretBoard.interval(selectedChord.root, position.note)
+                } else {
+                    position.interval
+                }
             } else {
                 position.note.display(flat)
             }
@@ -456,8 +499,9 @@ class MainActivity : ComponentActivity() {
             "${string.name}, " +
                 "${if (fret == 0) "open string" else "fret $fret"}, " +
                 position.note.display(flat)
-        val clickable = displayMode == "ALL" || position.scaleNote && active
-        var modifier = Modifier.width(52.dp).fillMaxHeight()
+        val playable = selectedChord != null && active ||
+            displayMode == "ALL" || position.scaleNote && active
+        val modifier = Modifier.width(52.dp).fillMaxHeight()
             .background(
                 if (fret == board.capo && fret > 0) {
                     Raised
@@ -480,17 +524,31 @@ class MainActivity : ComponentActivity() {
                 )
             }
             .semantics { contentDescription = description }
-        if (clickable) modifier = modifier.clickable { player.play(position) }
+            .combinedClickable(
+                onClick = { if (playable) player.play(position) },
+                onLongClickLabel = "Choose chord",
+                onLongClick = { dialog = Dialog.ChordChoice(position.note) }
+            )
         Box(modifier, contentAlignment = Alignment.Center) {
             if (visible) {
                 val marker = minOf(38.dp)
                 val color = when {
+                    selectedChord != null && active &&
+                        position.note == selectedChord.root -> Coral
+                    selectedChord != null && active &&
+                        position.note in chordNotes.orEmpty() -> Mint
+                    selectedChord != null -> Raised
                     active && position.root -> Coral
                     active && position.scaleNote -> Mint
                     else -> Raised
                 }
                 Box(
                     Modifier.size(marker)
+                        .alpha(
+                            if (selectedChord != null &&
+                                (!active || position.note !in chordNotes.orEmpty())
+                            ) 0.3f else 1f
+                        )
                         .clip(CircleShape)
                         .background(color),
                     contentAlignment = Alignment.Center
@@ -522,7 +580,8 @@ class MainActivity : ComponentActivity() {
         onClick: () -> Unit
     ) {
         val shape = RoundedCornerShape(25.dp)
-        Box(modifier.clip(shape).background(if (emphasized) Mint else Raised)
+        Box(modifier.clip(shape)
+            .background(if (emphasized) Mint else Raised)
             .then(
                 if (emphasized) {
                     Modifier
@@ -750,6 +809,47 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Dialog.Tuner -> TunerDialog(close)
+            is Dialog.ChordChoice -> {
+                var selected by remember(d.root) {
+                    mutableStateOf(ChordType.MAJOR)
+                }
+                AlertDialog(
+                    onDismissRequest = close,
+                    title = { Text("Chord: ${d.root.display(flat)}") },
+                    text = {
+                        Column(
+                            Modifier.selectableGroup()
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            ChordType.entries.forEach { type ->
+                                Row(
+                                    Modifier.fillMaxWidth()
+                                        .selectable(
+                                            selected = selected == type,
+                                            role = Role.RadioButton,
+                                            onClick = { selected = type }
+                                        ),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    RadioButton(
+                                        selected = selected == type,
+                                        onClick = null
+                                    )
+                                    Text(type.label)
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            chord = Chord(d.root, selected)
+                            close()
+                            refresh()
+                        }) { Text("Apply") }
+                    },
+                    dismissButton = cancel
+                )
+            }
         }
     }
 

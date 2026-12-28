@@ -18,6 +18,46 @@ class MusicTest {
     )
     private val major = Scale(6, "Major Pentatonic", "22323")
 
+    @Test fun chordTypesContainExpectedNotesAndWrapAcrossOctaves() {
+        val expected = mapOf(
+            ChordType.MAJOR to setOf(Note.C, Note.E, Note.G),
+            ChordType.MINOR to setOf(Note.C, Note.DSHARP, Note.G),
+            ChordType.MAJOR_7 to setOf(Note.C, Note.E, Note.G, Note.B),
+            ChordType.MINOR_7 to setOf(Note.C, Note.DSHARP, Note.G, Note.ASHARP),
+            ChordType.DIMINISHED to setOf(Note.C, Note.DSHARP, Note.FSHARP),
+            ChordType.DIMINISHED_7 to setOf(Note.C, Note.DSHARP, Note.FSHARP, Note.A),
+            ChordType.HALF_DIMINISHED_7 to setOf(Note.C, Note.DSHARP, Note.FSHARP, Note.ASHARP),
+            ChordType.AUGMENTED to setOf(Note.C, Note.E, Note.GSHARP)
+        )
+        expected.forEach { (type, notes) ->
+            assertEquals(notes, Chord(Note.C, type).notes())
+            assertEquals(
+                notes.map { it.transpose(11) }.toSet(),
+                Chord(Note.B, type).notes()
+            )
+        }
+        assertEquals("m3", FretBoard.interval(Note.B, Note.D))
+    }
+
+    @Test fun chordViewRespectsNoteDisplayForNonChordNotes() {
+        val board = FretBoard(standard, major, Note.C)
+        val chordNotes = Chord(Note.C, ChordType.MINOR).notes()
+        val chordOutsideScale = board.position(GuitarString.LOW_E, 11)
+        val scaleOutsideChord = board.position(GuitarString.LOW_E, 0)
+        val outsideBoth = board.position(GuitarString.LOW_E, 1)
+
+        assertEquals(Note.DSHARP, chordOutsideScale.note)
+        assertTrue(chordOutsideScale.isVisible("SCALE", true, chordNotes))
+        assertTrue(scaleOutsideChord.isVisible("SCALE", true, chordNotes))
+        assertFalse(outsideBoth.isVisible("SCALE", true, chordNotes))
+        assertTrue(outsideBoth.isVisible("ALL", true, chordNotes))
+        assertTrue(chordOutsideScale.isVisible("NONE", true, chordNotes))
+        assertFalse(scaleOutsideChord.isVisible("NONE", true, chordNotes))
+        assertFalse(chordOutsideScale.isVisible("SCALE", false, chordNotes))
+        assertTrue(outsideBoth.isVisible("ALL", false, chordNotes))
+        assertFalse(chordOutsideScale.isVisible("SCALE", true, null))
+    }
+
     /**
      * Confirms that scale construction wraps correctly across the chromatic
      * octave boundary.

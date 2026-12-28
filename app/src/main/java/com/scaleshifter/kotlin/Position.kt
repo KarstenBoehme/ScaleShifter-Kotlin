@@ -8,3 +8,12 @@ data class Position(
     val root: Boolean,
     val interval: String
 )
+
+internal fun Position.isVisible(
+    displayMode: String,
+    active: Boolean,
+    chordNotes: Set<Note>?
+): Boolean =
+    displayMode == "ALL" ||
+        active && (chordNotes?.contains(note) == true ||
+            displayMode == "SCALE" && scaleNote)

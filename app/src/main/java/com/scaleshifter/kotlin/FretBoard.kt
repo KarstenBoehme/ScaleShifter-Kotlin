@@ -16,6 +16,9 @@ class FretBoard(
             "P1", "m2", "M2", "m3", "M3", "P4", "TT",
             "P5", "m6", "M6", "m7", "M7"
         )
+
+        fun interval(root: Note, note: Note): String =
+            intervals[pitchClass(note.ordinal - root.ordinal)]
     }
 
     /** Returns the semitone offset of [string] from standard tuning. */
@@ -49,7 +52,7 @@ class FretBoard(
             midi / 12 - 1,
             note in scale.notes(root),
             note == root,
-            intervals[pitchClass(note.ordinal - root.ordinal)]
+            interval(root, note)
         )
     }
 }
