@@ -14,5 +14,5 @@ The debug APK will then be available at `app/build/outputs/apk/debug/`.
 - Tune individual or all strings; select, add, and delete saved tunings.
 - Save note display, accidentals, and settings.
 - Play individual notes and strumming patterns with the existing MIDI files; microphone tuner with runtime permission.
-- Press and hold a note on the fretboard to select a chord. Its tones are highlighted; other tones are dimmed according to the "Note display" setting. The chord button exits the view. Supported chords include major, minor, major 7, minor 7, diminished, diminished 7, half-diminished 7, and augmented.
+- Press and hold a note on the fretboard to select a chord. Its tones are highlighted; other tones are dimmed according to the "Note display" setting. The chord button exits the view. Supported chords include major, minor, major 7, 7th, minor 7, diminished, diminished 7, half-diminished 7, and augmented.
 - The original SQLite catalogs and MIDI files are located in `app/src/main/assets/`. The tuning database is copied to private storage on the first launch.
