@@ -47,6 +47,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -341,9 +342,10 @@ class MainActivity : ComponentActivity() {
         Dialogs(context)
     }
 
-    /** Draws the header and six string rows of the fretboard. */
+    /** Draws the fixed tuning controls and the scrollable fretboard. */
     @Composable
     private fun FretBoardView(modifier: Modifier, boardVersion: Int) {
+        var tuningExpanded by rememberSaveable { mutableStateOf(false) }
         val frets =
             if (leftHanded) {
                 (0..23).reversed().toList()
@@ -353,85 +355,113 @@ class MainActivity : ComponentActivity() {
         val markedFrets = listOf(3, 5, 7, 9, 12, 15, 17, 19, 21)
         val selectedChord = chord
         val chordNotes = selectedChord?.notes()
-        Column(
+        Row(
             modifier
                 .clip(RoundedCornerShape(16.dp))
                 .background(Surface)
                 .border(1.dp, Border, RoundedCornerShape(16.dp))
-                .horizontalScroll(rememberScrollState())
                 .padding(8.dp)
         ) {
+            if (!leftHanded) {
+                StringTuningControls(tuningExpanded, board.tuning.notes, flat, leftHanded) {
+                    tuningExpanded = !tuningExpanded
+                }
+            }
+            Column(
+                Modifier.weight(1f).fillMaxHeight()
+                    .horizontalScroll(rememberScrollState())
+            ) {
+                Row(
+                    Modifier.weight(0.67f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    frets.forEach { fret ->
+                        Row(
+                            Modifier.width(52.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (fret == 0) "OPEN" else fret.toString(),
+                                color = if (fret in markedFrets) Mint else TextMuted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center
+                            )
+                            if (fret in markedFrets) {
+                                if (fret == 12) {
+                                    Column(
+                                        modifier = Modifier.padding(start = 3.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            ":",
+                                            color = Mint,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.ExtraBold)
+                                    }
+                                } else {
+                                    Text(
+                                        "•",
+                                        color = Mint,
+                                        fontSize = 7.sp,
+                                        modifier = Modifier.padding(start = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                GuitarString.entries.forEach { string ->
+                    Row(
+                        Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        frets.forEach { fret ->
+                            key(boardVersion) {
+                                FretCell(string, fret, selectedChord, chordNotes)
+                            }
+                        }
+                    }
+                }
+            }
+            if (leftHanded) {
+                StringTuningControls(tuningExpanded, board.tuning.notes, flat, leftHanded) {
+                    tuningExpanded = !tuningExpanded
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun StringTuningControls(
+        expanded: Boolean,
+        notes: List<Note>,
+        displayFlat: Boolean,
+        controlsOnRight: Boolean,
+        onToggle: () -> Unit
+    ) {
+        Column(Modifier.width(if (expanded) 144.dp else 48.dp).fillMaxHeight()) {
             Row(
                 Modifier.weight(0.67f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    Modifier.width(144.dp).fillMaxHeight(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconPill(
-                        R.drawable.ic_tune_all,
-                        "Tune all strings down",
-                        "−"
-                    ) {
-                        GuitarString.entries.forEach {
-                            board.tune(it, -1)
-                        }
-                        refresh()
-                    }
-                    Text(
-                        "ALL",
-                        color = TextMuted,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.width(41.dp)
-                    )
-                    IconPill(
-                        R.drawable.ic_tune_all,
-                        "Tune all strings up",
-                        "+"
-                    ) {
-                        GuitarString.entries.forEach {
-                            board.tune(it, 1)
-                        }
+                if (expanded) {
+                    IconPill(R.drawable.ic_tune_all, "Tune all strings down", "−") {
+                        GuitarString.entries.forEach { board.tune(it, -1) }
                         refresh()
                     }
                 }
-                frets.forEach { fret ->
-                    Row(
-                        Modifier.width(52.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            if (fret == 0) "OPEN" else fret.toString(),
-                            color = if (fret in markedFrets) Mint else TextMuted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                        if (fret in markedFrets) {
-                            if (fret == 12) {
-                                Column(
-                                    modifier = Modifier.padding(start = 3.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        ":",
-                                        color = Mint,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.ExtraBold)
-                                }
-                            } else {
-                                Text(
-                                    "•",
-                                    color = Mint,
-                                    fontSize = 7.sp,
-                                    modifier = Modifier.padding(start = 3.dp)
-                                )
-                            }
-                        }
+                Pill(
+                    if (expanded != controlsOnRight) "‹" else "›",
+                    Modifier.width(48.dp).fillMaxHeight().padding(horizontal = 2.dp),
+                    if (expanded) "Collapse tuning controls" else "Expand tuning controls",
+                    onClick = onToggle
+                )
+                if (expanded) {
+                    IconPill(R.drawable.ic_tune_all, "Tune all strings up", "+") {
+                        GuitarString.entries.forEach { board.tune(it, 1) }
+                        refresh()
                     }
                 }
             }
@@ -440,10 +470,7 @@ class MainActivity : ComponentActivity() {
                     Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        Modifier.width(144.dp).fillMaxHeight(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    if (expanded) {
                         Pill(
                             "−",
                             Modifier.width(48.dp)
@@ -454,14 +481,16 @@ class MainActivity : ComponentActivity() {
                             board.tune(string, -1)
                             refresh()
                         }
-                        Text(
-                            board.tuning.notes[string.ordinal].display(flat),
-                            color = TextPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.width(40.dp)
-                        )
+                    }
+                    Text(
+                        notes[string.ordinal].display(displayFlat),
+                        color = TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(48.dp)
+                    )
+                    if (expanded) {
                         Pill(
                             "+",
                             Modifier.width(48.dp)
@@ -471,11 +500,6 @@ class MainActivity : ComponentActivity() {
                         ) {
                             board.tune(string, 1)
                             refresh()
-                        }
-                    }
-                    frets.forEach { fret ->
-                        key(boardVersion) {
-                            FretCell(string, fret, selectedChord, chordNotes)
                         }
                     }
                 }
