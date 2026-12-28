@@ -694,42 +694,45 @@ class MainActivity : ComponentActivity() {
         }
         when (val d = dialog) {
             Dialog.None -> {}
-            Dialog.Key -> ListDialog(
-                "Key",
-                Note.entries.map { it.display(flat) },
-                close
-            ) {
-                board.root = Note.entries[it]
+            Dialog.Key -> RadioListDialog(
+                title = "Key",
+                items = Note.entries.map { it.display(flat) },
+                initialIndex = board.root.ordinal,
+                close = close
+            ) { index ->
+                board.root = Note.entries[index]
                 close()
                 refresh()
             }
             Dialog.Scale -> {
                 val scales = remember { catalog.scales() }
-                ListDialog(
-                    "Scale",
-                    scales.map { it.name },
-                    close
-                ) {
-                    board.scale = scales[it]
+                RadioListDialog(
+                    title = "Scale",
+                    items = scales.map { it.name },
+                    initialIndex = scales.indexOf(board.scale).coerceAtLeast(0),
+                    close = close
+                ) { index ->
+                    board.scale = scales[index]
                     close()
                     refresh()
                 }
             }
             Dialog.Tuning -> {
                 val tunings = remember(version) { catalog.tunings() }
-                ListDialog(
-                    "Select tuning",
-                    tunings.map {
+                RadioListDialog(
+                    title = "Select tuning",
+                    items = tunings.map {
                         "${it.display(flat)}  ${it.description}"
                     },
-                    close,
+                    initialIndex = tunings.indexOf(board.tuning).coerceAtLeast(0),
+                    close = close,
                     neutral = {
                         TextButton(
                             onClick = { dialog = Dialog.DeleteTuning }
                         ) { Text("Delete") }
                     }
-                ) {
-                    board.tuning = tunings[it]
+                ) { index ->
+                    board.tuning = tunings[index]
                     close()
                     refresh()
                 }
@@ -931,6 +934,61 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    /** Dialog showing a radio-button list of [items]. */
+    @Composable
+    private fun RadioListDialog(
+        title: String,
+        items: List<String>,
+        initialIndex: Int,
+        close: () -> Unit,
+        neutral: (@Composable () -> Unit)? = null,
+        onApply: (Int) -> Unit
+    ) {
+        var selected by remember(initialIndex) {
+            mutableIntStateOf(initialIndex)
+        }
+        AlertDialog(
+            onDismissRequest = close,
+            title = { Text(title) },
+            text = {
+                Column(
+                    Modifier.selectableGroup()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    items.forEachIndexed { index, item ->
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .selectable(
+                                    selected = selected == index,
+                                    role = Role.RadioButton,
+                                    onClick = { selected = index }
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selected == index,
+                                onClick = null
+                            )
+                            Text(item)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Row {
+                    neutral?.invoke()
+                    TextButton(onClick = { onApply(selected) }) {
+                        Text("Apply")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = close) { Text("Cancel") }
+            }
+        )
     }
 
     /** Dialog showing a clickable list of [items]. */
