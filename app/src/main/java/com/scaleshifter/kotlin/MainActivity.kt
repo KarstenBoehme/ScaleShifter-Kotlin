@@ -125,7 +125,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.rgb(16, 21, 28)),
+            statusBarStyle = SystemBarStyle.dark(
+                AndroidColor.rgb(16, 21, 28)),
             navigationBarStyle = SystemBarStyle.dark(
                 AndroidColor.rgb(16, 21, 28)
             )
@@ -299,7 +300,9 @@ class MainActivity : ComponentActivity() {
                         Pill(
                             "${selected.root.display(flat)} ${selected.type.label}  ×",
                             Modifier.fillMaxHeight().semantics {
-                                contentDescription = "Clear chord ${selected.root.display(flat)} ${selected.type.label}"
+                                contentDescription =
+                                    "Clear chord ${selected.root.display(flat)}" +
+                                            " ${selected.type.label}"
                             }
                         ) {
                             chord = null
@@ -836,10 +839,10 @@ class MainActivity : ComponentActivity() {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                IconPill(
-                                    R.drawable.ic_capo,
-                                    "Decrease capo",
-                                    "−"
+                                Pill(
+                                    "−",
+                                    description = "Decrease capo",
+                                    modifier = Modifier.width(48.dp).height(32.dp)
                                 ) {
                                     board.capo =
                                         (board.capo - 1).coerceAtLeast(0)
@@ -855,10 +858,10 @@ class MainActivity : ComponentActivity() {
                                         contentDescription = "Capo ${board.capo}"
                                     }
                                 )
-                                IconPill(
-                                    R.drawable.ic_capo,
-                                    "Increase capo",
-                                    "+"
+                                Pill(
+                                    "+",
+                                    modifier = Modifier.width(48.dp).height(32.dp),
+                                    description = "Increase capo",
                                 ) {
                                     board.capo =
                                         (board.capo + 1).coerceAtMost(23)
