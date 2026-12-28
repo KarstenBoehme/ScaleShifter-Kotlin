@@ -17,3 +17,14 @@ internal fun Position.isVisible(
     displayMode == "ALL" ||
         active && (chordNotes?.contains(note) == true ||
             displayMode == "SCALE" && scaleNote)
+
+internal fun Position.isDimmed(
+    displayMode: String,
+    active: Boolean,
+    chordNotes: Set<Note>?
+): Boolean =
+    if (chordNotes != null) {
+        !active || note !in chordNotes
+    } else {
+        displayMode == "ALL" && !scaleNote
+    }

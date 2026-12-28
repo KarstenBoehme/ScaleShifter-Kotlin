@@ -545,9 +545,12 @@ class MainActivity : ComponentActivity() {
                 Box(
                     Modifier.size(marker)
                         .alpha(
-                            if (selectedChord != null &&
-                                (!active || position.note !in chordNotes.orEmpty())
-                            ) 0.3f else 1f
+                            if (position.isDimmed(
+                                    displayMode,
+                                    active,
+                                    if (selectedChord != null) chordNotes else null
+                                )
+                            ) 0.5f else 1f
                         )
                         .clip(CircleShape)
                         .background(color),

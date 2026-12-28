@@ -58,6 +58,16 @@ class MusicTest {
         assertFalse(chordOutsideScale.isVisible("SCALE", true, null))
     }
 
+    @Test fun allNotesDimsNotesOutsideTheScale() {
+        val board = FretBoard(standard, major, Note.C)
+        val scaleNote = board.position(GuitarString.LOW_E, 0)
+        val outsideScale = board.position(GuitarString.LOW_E, 1)
+
+        assertFalse(scaleNote.isDimmed("ALL", true, null))
+        assertTrue(outsideScale.isDimmed("ALL", true, null))
+        assertFalse(outsideScale.isDimmed("SCALE", true, null))
+    }
+
     /**
      * Confirms that scale construction wraps correctly across the chromatic
      * octave boundary.
