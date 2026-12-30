@@ -14,6 +14,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +34,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -57,6 +65,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +75,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.ScrollState
+import kotlin.math.roundToInt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -73,6 +84,30 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.RadioButton
 import androidx.compose.ui.draw.alpha
+
+private class FretSnapFlingBehavior(
+    private val scrollState: ScrollState,
+    private val stepSizePx: Float,
+    private val decay: DecayAnimationSpec<Float>
+) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float {
+        val start = scrollState.value.toFloat()
+        val maxAlignedOffset = (scrollState.maxValue / stepSizePx).toInt() * stepSizePx
+        val projectedOffset = decay.calculateTargetValue(start, initialVelocity)
+        val target = (projectedOffset / stepSizePx).roundToInt() * stepSizePx
+        val boundedTarget = target.coerceIn(0f, maxAlignedOffset)
+        var previousValue = start
+
+        animate(
+            initialValue = start,
+            targetValue = boundedTarget,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+        ) { value, _ ->
+            previousValue += scrollBy(value - previousValue)
+        }
+        return 0f
+    }
+}
 
 private val Canvas = Color(16, 21, 28)
 private val Surface = Color(27, 35, 44)
@@ -356,6 +391,17 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun FretBoardView(modifier: Modifier, boardVersion: Int) {
         var tuningExpanded by rememberSaveable { mutableStateOf(false) }
+        val fretScrollState = rememberScrollState()
+        val fretStepPx = with(LocalDensity.current) { 52.dp.toPx() }
+        val splineDecay = rememberSplineBasedDecay<Float>()
+        val fretFlingBehavior =
+            remember(fretScrollState, fretStepPx, splineDecay) {
+                FretSnapFlingBehavior(
+                    fretScrollState,
+                    fretStepPx,
+                    splineDecay
+                )
+            }
         val frets =
             if (leftHanded) {
                 (0..23).reversed().toList()
@@ -379,7 +425,7 @@ class MainActivity : ComponentActivity() {
             }
             Column(
                 Modifier.weight(1f).fillMaxHeight()
-                    .horizontalScroll(rememberScrollState())
+                    .horizontalScroll(fretScrollState, flingBehavior = fretFlingBehavior)
             ) {
                 Row(
                     Modifier.weight(0.67f),
