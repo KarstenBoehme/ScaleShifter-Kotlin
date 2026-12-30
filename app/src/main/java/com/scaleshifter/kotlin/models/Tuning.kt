@@ -1,4 +1,4 @@
-package com.scaleshifter.kotlin
+package com.scaleshifter.kotlin.models
 
 /**
  * A six-string tuning, including its catalog identity and whether it is

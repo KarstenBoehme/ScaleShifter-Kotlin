@@ -1,4 +1,4 @@
-package com.scaleshifter.kotlin
+package com.scaleshifter.kotlin.models
 
 /** Note and scale information for one string and fret position. */
 data class Position(

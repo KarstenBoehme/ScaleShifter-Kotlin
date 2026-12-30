@@ -1,5 +1,17 @@
 package com.scaleshifter.kotlin
 
+import com.scaleshifter.kotlin.models.CagedPattern
+import com.scaleshifter.kotlin.models.Chord
+import com.scaleshifter.kotlin.models.ChordType
+import com.scaleshifter.kotlin.models.FretBoard
+import com.scaleshifter.kotlin.models.GuitarString
+import com.scaleshifter.kotlin.models.Note
+import com.scaleshifter.kotlin.models.Scale
+import com.scaleshifter.kotlin.models.Tuning
+import com.scaleshifter.kotlin.models.isChordToneOutsideScale
+import com.scaleshifter.kotlin.models.isDimmed
+import com.scaleshifter.kotlin.models.isVisible
+import com.scaleshifter.kotlin.pitchdetector.PitchDetector
 import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.PI

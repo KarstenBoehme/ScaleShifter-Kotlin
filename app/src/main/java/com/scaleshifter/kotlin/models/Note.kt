@@ -1,5 +1,6 @@
-package com.scaleshifter.kotlin
+package com.scaleshifter.kotlin.models
 
+import com.scaleshifter.kotlin.pitchdetector.pitchClass
 import java.util.Locale
 
 /** The twelve chromatic pitch classes, ordered by ascending semitone. */

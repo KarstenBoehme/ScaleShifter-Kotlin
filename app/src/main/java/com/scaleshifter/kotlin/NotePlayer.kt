@@ -4,6 +4,9 @@ import android.content.Context
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
+import com.scaleshifter.kotlin.models.FretBoard
+import com.scaleshifter.kotlin.models.GuitarString
+import com.scaleshifter.kotlin.models.Position
 
 /**
  * Plays individual note assets and schedules sequential playback for a

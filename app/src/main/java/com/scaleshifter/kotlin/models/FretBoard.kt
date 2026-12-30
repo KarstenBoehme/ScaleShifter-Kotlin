@@ -1,4 +1,6 @@
-package com.scaleshifter.kotlin
+package com.scaleshifter.kotlin.models
+
+import com.scaleshifter.kotlin.pitchdetector.pitchClass
 
 /**
  * Computes notes and scale membership across a fretboard for a tuning,

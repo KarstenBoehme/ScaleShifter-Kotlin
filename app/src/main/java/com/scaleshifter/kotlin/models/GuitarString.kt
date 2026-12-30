@@ -1,4 +1,4 @@
-package com.scaleshifter.kotlin
+package com.scaleshifter.kotlin.models
 
 /**
  * Guitar strings ordered from high E to low E, with their standard tuning

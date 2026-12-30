@@ -1,5 +1,6 @@
-package com.scaleshifter.kotlin
+package com.scaleshifter.kotlin.pitchdetector
 
+import com.scaleshifter.kotlin.models.Note
 import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sqrt

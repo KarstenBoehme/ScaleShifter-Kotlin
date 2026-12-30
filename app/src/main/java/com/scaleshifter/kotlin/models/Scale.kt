@@ -1,4 +1,4 @@
-package com.scaleshifter.kotlin
+package com.scaleshifter.kotlin.models
 
 /**
  * A named scale whose [steps] encode successive semitone distances from

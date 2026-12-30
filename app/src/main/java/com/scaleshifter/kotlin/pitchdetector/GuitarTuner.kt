@@ -1,4 +1,4 @@
-package com.scaleshifter.kotlin
+package com.scaleshifter.kotlin.pitchdetector
 
 import android.annotation.SuppressLint
 import android.media.AudioFormat
