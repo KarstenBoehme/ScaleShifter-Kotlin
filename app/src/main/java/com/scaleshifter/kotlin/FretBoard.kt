@@ -69,8 +69,8 @@ class FretBoard(
 /** Five neighboring fretboard positions in the CAGED system. */
 enum class CagedPattern(private val fretOffset: Int) {
     C(4),
-    A(-6),
-    G(-4),
+    A(-5),
+    G(-3),
     E(0),
     D(2);
 
