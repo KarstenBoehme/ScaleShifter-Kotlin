@@ -208,6 +208,14 @@ class MainActivity : ComponentActivity() {
                         Pill(" ${board.root.display(flat)}  ▾") {
                             dialog = AppDialog.Key
                         }
+                        Pill("CAGED: ${cagedPattern?.name ?: "Off"}") {
+                            val nextPatternIndex = cagedPattern?.let {
+                                CagedPattern.entries.indexOf(it) + 1
+                            } ?: 0
+                            cagedPattern =
+                                CagedPattern.entries.getOrNull(nextPatternIndex)
+                            refresh()
+                        }
                         chord?.let { selected ->
                             Pill(
                                 "Chord: ${selected.root.display(flat)} " +
@@ -221,14 +229,6 @@ class MainActivity : ComponentActivity() {
                                 chord = null
                                 refresh()
                             }
-                        }
-                        Pill("CAGED: ${cagedPattern?.name ?: "Off"}") {
-                            val nextPatternIndex = cagedPattern?.let {
-                                CagedPattern.entries.indexOf(it) + 1
-                            } ?: 0
-                            cagedPattern =
-                                CagedPattern.entries.getOrNull(nextPatternIndex)
-                            refresh()
                         }
                     }
                     IconPill(
