@@ -5,6 +5,13 @@ import kotlin.math.ln
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
+data class PitchReading(
+    val note: String,
+    val octave: Int,
+    val frequency: Double,
+    val cents: Int
+)
+
 /** Estimates pitch from PCM samples using a difference function. */
 object PitchDetector {
     /**
@@ -62,12 +69,9 @@ object PitchDetector {
         return 0.0
     }
 
-    /**
-     * Formats a frequency as a note name, octave, frequency, and cent
-     * deviation.
-     */
-    fun describe(frequency: Double): String {
-        if (frequency <= 0) return "No note detected"
+    /** Returns the nearest note and its deviation in cents, or null. */
+    fun reading(frequency: Double): PitchReading? {
+        if (frequency <= 0) return null
         val midi =
             (69 + 12 * ln(frequency / 440.0) / ln(2.0)).roundToInt()
         val reference = 440.0 * Math.pow(2.0, (midi - 69) / 12.0)
@@ -75,7 +79,16 @@ object PitchDetector {
             (1200 * ln(frequency / reference) / ln(2.0)).roundToInt()
         val note = Note.entries[pitchClass(midi)].display()
         val octave = midi / 12 - 1
-        return "$note$octave  ·  %.1f Hz  ·  %+d Cent"
-            .format(frequency, cents)
+        return PitchReading(note, octave, frequency, cents)
+    }
+
+    /**
+     * Formats a frequency as a note name, octave, frequency, and cent
+     * deviation.
+     */
+    fun describe(frequency: Double): String {
+        val reading = reading(frequency) ?: return "No note detected"
+        return "${reading.note}${reading.octave}  ·  %.1f Hz  ·  %+d Cent"
+            .format(reading.frequency, reading.cents)
     }
 }

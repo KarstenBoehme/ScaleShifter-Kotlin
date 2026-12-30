@@ -12,7 +12,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Captures microphone audio on a worker thread and reports detected pitches
  * through [onResult].
  */
-class GuitarTuner(private val onResult: (String) -> Unit) {
+class GuitarTuner(
+    private val onResult: (PitchReading?, String?) -> Unit
+) {
     private var session: AtomicBoolean? = null
     private var thread: Thread? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -59,17 +61,19 @@ class GuitarTuner(private val onResult: (String) -> Unit) {
                         count += read
                     }
                     if (running.get()) {
-                        val text = PitchDetector.describe(
+                        val reading = PitchDetector.reading(
                             PitchDetector.frequency(samples, rate)
                         )
-                        handler.post { if (running.get()) onResult(text) }
+                        handler.post {
+                            if (running.get()) onResult(reading, null)
+                        }
                     }
                 }
             } catch (e: Exception) {
                 if (running.get()) {
                     handler.post {
                         if (session === running) {
-                            onResult(e.message ?: "Audio error")
+                            onResult(null, e.message ?: "Audio error")
                         }
                     }
                 }

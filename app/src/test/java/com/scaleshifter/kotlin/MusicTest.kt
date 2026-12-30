@@ -176,5 +176,16 @@ class MusicTest {
         }
         assertEquals(0.0, PitchDetector.frequency(ShortArray(4096), rate), 0.0)
     }
+
+    @Test fun pitchReadingReportsNoteAndCentDeviation() {
+        val inTune = PitchDetector.reading(440.0)
+        assertEquals("A", inTune?.note)
+        assertEquals(4, inTune?.octave)
+        assertEquals(0, inTune?.cents)
+
+        val sharp = PitchDetector.reading(440.0 * Math.pow(2.0, 10.0 / 1200.0))
+        assertEquals(10, sharp?.cents)
+        assertEquals(null, PitchDetector.reading(0.0))
+    }
 }
 
