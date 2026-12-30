@@ -97,7 +97,6 @@ private sealed interface Dialog {
     ) : Dialog
     data object Settings : Dialog
     data class Choice(val setting: Int) : Dialog
-    data object CagedPattern : Dialog
     data object Tuner : Dialog
     data class ChordChoice(val root: Note) : Dialog
 }
@@ -283,58 +282,59 @@ class MainActivity : ComponentActivity() {
             Column(Modifier.fillMaxSize()) {
                 Row(
                     Modifier.fillMaxWidth()
-                        .height(barHeight)
-                        .horizontalScroll(toolbarScroll),
+                        .height(barHeight),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    IconPill(R.drawable.ic_tuner, "Tuner", emphasized = true) {
-                        if (
-                            checkSelfPermission(
-                                Manifest.permission.RECORD_AUDIO
-                            ) == PackageManager.PERMISSION_GRANTED
-                        ) {
-                            dialog = Dialog.Tuner
-                        } else {
-                            permission.launch(
-                                Manifest.permission.RECORD_AUDIO
-                            )
-                        }
-                    }
-                    IconPill(
-                        R.drawable.ic_save_tuning,
-                        "Save tuning"
-                    ) { dialog = Dialog.SaveTuning }
-                    chord?.let { selected ->
-                        Pill(
-                            "${selected.root.display(flat)} ${selected.type.label}  ×",
-                            Modifier.fillMaxHeight().semantics {
-                                contentDescription =
-                                    "Clear chord ${selected.root.display(flat)}" +
-                                            " ${selected.type.label}"
+                    Row(
+                        Modifier.weight(1f)
+                            .fillMaxHeight()
+                            .horizontalScroll(toolbarScroll),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        IconPill(R.drawable.ic_tuner, "Tuner", emphasized = true) {
+                            if (
+                                checkSelfPermission(
+                                    Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                            ) {
+                                dialog = Dialog.Tuner
+                            } else {
+                                permission.launch(
+                                    Manifest.permission.RECORD_AUDIO
+                                )
                             }
-                        ) {
-                            chord = null
+                        }
+                        Pill(" ${board.tuning.display(flat)}  ▾") {
+                            dialog = Dialog.Tuning
+                        }
+                        Pill(" ${board.scale.name}  ▾") { dialog = Dialog.Scale }
+                        Pill(" ${board.root.display(flat)}  ▾") {
+                            dialog = Dialog.Key
+                        }
+                        chord?.let { selected ->
+                            Pill(
+                                "Chord: ${selected.root.display(flat)} " +
+                                        "${selected.type.label}  ×",
+                                Modifier.fillMaxHeight().semantics {
+                                    contentDescription =
+                                        "Clear chord ${selected.root.display(flat)}" +
+                                                " ${selected.type.label}"
+                                }
+                            ) {
+                                chord = null
+                                refresh()
+                            }
+                        }
+                        Pill("CAGED: ${cagedPattern?.name ?: "Off"}") {
+                            val nextPatternIndex = cagedPattern?.let {
+                                CagedPattern.entries.indexOf(it) + 1
+                            } ?: 0
+                            cagedPattern =
+                                CagedPattern.entries.getOrNull(nextPatternIndex)
                             refresh()
                         }
-                    }
-                    Pill(" ${board.tuning.display(flat)}  ▾") {
-                        dialog = Dialog.Tuning
-                    }
-                    IconPill(
-                        R.drawable.ic_strum,
-                        "Strum",
-                        buttonWidth = 56.dp,
-                        iconWidth = 32.dp
-                    ) {
-                        player.strum(board)
-                    }
-                    Pill(" ${board.scale.name}  ▾") { dialog = Dialog.Scale }
-                    Pill(" ${board.root.display(flat)}  ▾") {
-                        dialog = Dialog.Key
-                    }
-                    Pill("CAGED: ${cagedPattern?.name ?: "Off"}  ▾") {
-                        dialog = Dialog.CagedPattern
                     }
                     IconPill(
                         R.drawable.ic_settings,
@@ -391,13 +391,23 @@ class MainActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                if (fret == 0) "OPEN" else fret.toString(),
-                                color = if (fret in markedFrets) Mint else TextMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center
-                            )
+                            if (fret == 0) {
+                                Pill(
+                                    "Open",
+                                    Modifier.width(52.dp).fillMaxHeight(),
+                                    "Strum open strings"
+                                ) {
+                                    player.strum(board)
+                                }
+                            } else {
+                                Text(
+                                    fret.toString(),
+                                    color = if (fret in markedFrets) Mint else TextMuted,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                             if (fret in markedFrets) {
                                 if (fret == 12) {
                                     Column(
@@ -457,19 +467,31 @@ class MainActivity : ComponentActivity() {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (expanded) {
-                    IconPill(R.drawable.ic_tune_all, "Tune all strings down", "−") {
+                    Pill(
+                        "−",
+                        Modifier.width(48.dp)
+                            .fillMaxHeight()
+                            .padding(horizontal = 2.dp, vertical = 2.dp)
+                    ) {
                         GuitarString.entries.forEach { board.tune(it, -1) }
                         refresh()
                     }
                 }
                 Pill(
                     if (expanded != controlsOnRight) "‹" else "›",
-                    Modifier.width(48.dp).fillMaxHeight().padding(horizontal = 2.dp),
+                    Modifier.width(48.dp)
+                        .fillMaxHeight()
+                        .padding(horizontal = 2.dp, vertical = 2.dp),
                     if (expanded) "Collapse tuning controls" else "Expand tuning controls",
                     onClick = onToggle
                 )
                 if (expanded) {
-                    IconPill(R.drawable.ic_tune_all, "Tune all strings up", "+") {
+                    Pill(
+                        "+",
+                        Modifier.width(48.dp)
+                            .fillMaxHeight()
+                            .padding(horizontal = 2.dp, vertical = 2.dp)
+                    ) {
                         GuitarString.entries.forEach { board.tune(it, 1) }
                         refresh()
                     }
@@ -781,6 +803,9 @@ class MainActivity : ComponentActivity() {
                     close = close,
                     neutral = {
                         TextButton(
+                            onClick = { dialog = Dialog.SaveTuning }
+                        ) { Text("Save") }
+                        TextButton(
                             onClick = { dialog = Dialog.DeleteTuning }
                         ) { Text("Delete") }
                     }
@@ -791,7 +816,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Dialog.SaveTuning -> {
-                var description by remember { mutableStateOf("") }
+                var description by remember {
+                    mutableStateOf(board.tuning.display(flat = false))
+                }
                 AlertDialog(
                     onDismissRequest = close,
                     title = { Text("Save tuning") },
@@ -940,23 +967,6 @@ class MainActivity : ComponentActivity() {
                     } else {
                         notation = choices[it]
                     }
-                    close()
-                    refresh()
-                }
-            }
-            Dialog.CagedPattern -> {
-                val choices = listOf("Off") + CagedPattern.entries.map {
-                    "${it.name} shape"
-                }
-                RadioListDialog(
-                    title = "CAGED pattern",
-                    items = choices,
-                    initialIndex = cagedPattern?.let {
-                        CagedPattern.entries.indexOf(it) + 1
-                    } ?: 0,
-                    close = close
-                ) { index ->
-                    cagedPattern = CagedPattern.entries.getOrNull(index - 1)
                     close()
                     refresh()
                 }
