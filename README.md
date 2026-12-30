@@ -11,6 +11,7 @@ The debug APK will then be available at `app/build/outputs/apk/debug/`.
 ## Included Features
 
 - 24 frets per string, key, scale, intervals, capo, and left-/right-handed views.
+- Pinch horizontally to show between 4 and 14 frets; swiping snaps fret by fret.
 - Tune individual or all strings using the expandable controls fixed beside the
   scrolling fretboard; select, add, and delete saved tunings.
 - Save note display, accidentals, and settings.

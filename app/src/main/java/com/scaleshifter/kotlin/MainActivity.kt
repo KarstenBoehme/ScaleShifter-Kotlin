@@ -20,6 +20,13 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -79,6 +86,7 @@ import androidx.compose.foundation.ScrollState
 import kotlin.math.roundToInt
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -148,6 +156,7 @@ class MainActivity : ComponentActivity() {
     private var notation = "SHARP"
     private var cagedPattern by mutableStateOf<CagedPattern?>(null)
     private var leftHanded = false
+    private var visibleFrets by mutableStateOf<Float?>(null)
     private var loadError: String? = null
     private var version by mutableIntStateOf(0)
     private var dialog by mutableStateOf<Dialog>(Dialog.None)
@@ -210,6 +219,10 @@ class MainActivity : ComponentActivity() {
                     CagedPattern.entries.firstOrNull { it.name == value }
                 }
             leftHanded = prefs.getBoolean("left", false)
+            visibleFrets = prefs.getInt("visible_frets", 0)
+                .takeIf { it > 0 }
+                ?.toFloat()
+                ?.coerceIn(MIN_VISIBLE_FRETS, MAX_VISIBLE_FRETS)
             val chordRoot = Note.entries.firstOrNull {
                 it.name == prefs.getString("chord_root", null)
             }
@@ -266,6 +279,7 @@ class MainActivity : ComponentActivity() {
             .putString("notation", notation)
             .putString("caged_pattern", cagedPattern?.name)
             .putBoolean("left", leftHanded)
+            .putInt("visible_frets", visibleFrets?.roundToInt() ?: 0)
             .putString("chord_root", chord?.root?.name)
             .putString("chord_type", chord?.type?.name)
             .apply()
@@ -392,16 +406,18 @@ class MainActivity : ComponentActivity() {
     private fun FretBoardView(modifier: Modifier, boardVersion: Int) {
         var tuningExpanded by rememberSaveable { mutableStateOf(false) }
         val fretScrollState = rememberScrollState()
-        val fretStepPx = with(LocalDensity.current) { 52.dp.toPx() }
         val splineDecay = rememberSplineBasedDecay<Float>()
-        val fretFlingBehavior =
-            remember(fretScrollState, fretStepPx, splineDecay) {
-                FretSnapFlingBehavior(
-                    fretScrollState,
-                    fretStepPx,
-                    splineDecay
-                )
+        var pinchOffset by remember { mutableStateOf<Float?>(null) }
+        LaunchedEffect(fretScrollState) {
+            snapshotFlow { pinchOffset }.filterNotNull().collect {
+                // The scroll range only matches the new width after layout.
+                withFrameNanos {}
+                // User priority, so it replaces the fling of an aborted drag.
+                fretScrollState.scroll(MutatePriority.UserInput) {
+                    scrollBy(it - fretScrollState.value)
+                }
             }
+        }
         val frets =
             if (leftHanded) {
                 (0..23).reversed().toList()
@@ -423,69 +439,136 @@ class MainActivity : ComponentActivity() {
                     tuningExpanded = !tuningExpanded
                 }
             }
-            Column(
+            var viewportPx by remember { mutableIntStateOf(0) }
+            Box(
                 Modifier.weight(1f).fillMaxHeight()
-                    .horizontalScroll(fretScrollState, flingBehavior = fretFlingBehavior)
+                    .onSizeChanged { viewportPx = it.width }
             ) {
-                Row(
-                    Modifier.weight(0.67f),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    frets.forEach { fret ->
-                        Row(
-                            Modifier.width(52.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (fret == 0) {
-                                Pill(
-                                    "Open",
-                                    Modifier.width(52.dp).fillMaxHeight(),
-                                    "Strum open strings"
-                                ) {
-                                    player.strum(board)
-                                }
-                            } else {
-                                Text(
-                                    fret.toString(),
-                                    color = if (fret in markedFrets) Mint else TextMuted,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    textAlign = TextAlign.Center
+                // Composing before the width is known would clamp the scroll.
+                if (viewportPx == 0) return@Box
+                val density = LocalDensity.current
+                val shownFrets = visibleFrets
+                    ?: (viewportPx / with(density) { 52.dp.toPx() })
+                        .roundToInt().toFloat()
+                        .coerceIn(MIN_VISIBLE_FRETS, MAX_VISIBLE_FRETS)
+                val cellPx = fretWidthPx(viewportPx, shownFrets)
+                val cellWidth = with(density) { cellPx.toDp() }
+                val fretFlingBehavior =
+                    remember(fretScrollState, cellPx, splineDecay) {
+                        FretSnapFlingBehavior(
+                            fretScrollState,
+                            cellPx.toFloat(),
+                            splineDecay
+                        )
+                    }
+                // Gesture state that must not wait for recomposition. The
+                // gesture keeps its first callbacks, so they read only state.
+                var zoom = shownFrets
+                var offset = 0f
+                Column(
+                    Modifier.fillMaxSize()
+                        .horizontalPinch(
+                            key = viewportPx,
+                            onStart = {
+                                zoom = visibleFrets ?: shownFrets
+                                offset = fretScrollState.value.toFloat()
+                                pinchOffset = null
+                            },
+                            onPinch = { scale, previousFocusX, focusX ->
+                                val oldCell = fretWidthPx(viewportPx, zoom)
+                                zoom = (zoom / scale).coerceIn(
+                                    MIN_VISIBLE_FRETS, MAX_VISIBLE_FRETS
                                 )
+                                val newCell = fretWidthPx(viewportPx, zoom)
+                                offset = zoomedOffset(
+                                    offset,
+                                    previousFocusX,
+                                    focusX,
+                                    newCell.toFloat() / oldCell,
+                                    (frets.size * newCell - viewportPx).toFloat()
+                                )
+                                visibleFrets = zoom
+                                pinchOffset = offset
+                            },
+                            onEnd = {
+                                val oldCell = fretWidthPx(viewportPx, zoom)
+                                zoom = zoom.roundToInt().toFloat()
+                                val newCell = fretWidthPx(viewportPx, zoom)
+                                val fretIndex = (offset / oldCell).roundToInt()
+                                    .coerceIn(0, frets.size - zoom.toInt())
+                                visibleFrets = zoom
+                                pinchOffset = (fretIndex * newCell).toFloat()
+                                save()
                             }
-                            if (fret in markedFrets) {
-                                if (fret == 12) {
-                                    Column(
-                                        modifier = Modifier.padding(start = 3.dp),
-                                        horizontalAlignment = Alignment.CenterHorizontally
+                        )
+                        .horizontalScroll(
+                            fretScrollState,
+                            flingBehavior = fretFlingBehavior
+                        )
+                ) {
+                    Row(
+                        Modifier.weight(0.67f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        frets.forEach { fret ->
+                            Row(
+                                Modifier.width(cellWidth),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (fret == 0) {
+                                    Pill(
+                                        if (cellWidth < 36.dp) "0" else "Open",
+                                        Modifier.width(cellWidth).fillMaxHeight().padding(vertical = 2.dp),
+                                        "Strum open strings"
                                     ) {
-                                        Text(
-                                            ":",
-                                            color = Mint,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.ExtraBold)
+                                        player.strum(board)
                                     }
                                 } else {
                                     Text(
-                                        "•",
-                                        color = Mint,
-                                        fontSize = 7.sp,
-                                        modifier = Modifier.padding(start = 3.dp)
+                                        fret.toString(),
+                                        color = if (fret in markedFrets) Mint else TextMuted,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center
                                     )
+                                }
+                                if (fret in markedFrets) {
+                                    if (fret == 12) {
+                                        Column(
+                                            modifier = Modifier.padding(start = 3.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally
+                                        ) {
+                                            Text(
+                                                ":",
+                                                color = Mint,
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.ExtraBold)
+                                        }
+                                    } else {
+                                        Text(
+                                            "•",
+                                            color = Mint,
+                                            fontSize = 7.sp,
+                                            modifier = Modifier.padding(start = 3.dp)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                GuitarString.entries.forEach { string ->
-                    Row(
-                        Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        frets.forEach { fret ->
-                            key(boardVersion) {
-                                FretCell(string, fret, selectedChord, chordNotes)
+                    GuitarString.entries.forEach { string ->
+                        Row(
+                            Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            frets.forEach { fret ->
+                                key(boardVersion) {
+                                    FretCell(
+                                        string, fret, cellWidth,
+                                        selectedChord, chordNotes
+                                    )
+                                }
                             }
                         }
                     }
@@ -591,6 +674,7 @@ class MainActivity : ComponentActivity() {
     private fun FretCell(
         string: GuitarString,
         fret: Int,
+        cellWidth: Dp,
         selectedChord: Chord?,
         chordNotes: Set<Note>?
     ) {
@@ -615,7 +699,7 @@ class MainActivity : ComponentActivity() {
                 position.note.display(flat)
         val playable = selectedChord != null && active ||
             displayMode == "ALL" || position.scaleNote && active
-        val modifier = Modifier.width(52.dp).fillMaxHeight()
+        val modifier = Modifier.width(cellWidth).fillMaxHeight()
             .background(
                 if (fret == board.capo && fret > 0) {
                     Raised
@@ -660,7 +744,7 @@ class MainActivity : ComponentActivity() {
             )
         Box(modifier, contentAlignment = Alignment.Center) {
             if (visible) {
-                val marker = minOf(38.dp)
+                val marker = minOf(38.dp, cellWidth - 2.dp)
                 val color = when {
                     selectedChord != null && active &&
                         position.note == selectedChord.root -> Coral
@@ -672,7 +756,9 @@ class MainActivity : ComponentActivity() {
                     else -> Raised
                 }
                 Box(
-                    Modifier.size(marker)
+                    // Stays square even if the cell is lower than the marker.
+                    Modifier.sizeIn(maxWidth = marker, maxHeight = marker)
+                        .aspectRatio(1f)
                         .alpha(
                             if (
                                 position.isDimmed(
